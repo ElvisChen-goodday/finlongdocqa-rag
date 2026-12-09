@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""全量 1,462：Qwen4 单轮（基线）+ 三态判官（NONE 放行 / MISSING→合并重排）。
+
+- 第 1 轮 = 单轮基线（同 prompt、同 5 页），所以基线分数在脚本内一并算出
+- 可续跑：输出文件已存在的 id 会跳过
+- cands_all97.jsonl 154MB：用字节偏移索引，不整体载入内存
+用法：Q4_KEY=... python q4_judge_full.py [--limit N] [--rounds 3]
+"""
+import argparse
+import json
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
+os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
+
+sys.path.insert(0, str(Path(__file__).parent))
+import agent_multiround as am      # noqa: E402
+import agent_local as al           # noqa: E402
+from q4_agent_a15 import Q4LLM, SYS, SHOT  # noqa: E402
+from q4_judge3 import ask_judge, JUDGE_SYS  # noqa: E402
+from q4_loopB import CORPUS        # noqa: E402
+from em_paper import answer_string, strict_em, f1  # noqa: E402
+
+CANDS = "lora/cands_all97.jsonl"
+BASE = "out_all97.jsonl"
+
+
+class CandStore:
+    def __init__(self, path):
+        self.path = path
+        self.off = {}
+        with open(path, "rb") as f:
+            pos = 0
+            for line in f:
+                if line.strip():
+                    try:
+                        self.off[json.loads(line)["id"]] = pos
+                    except Exception:
+                        pass
+                pos += len(line)
+
+    def get(self, qid):
+        p = self.off.get(qid)
+        if p is None:
+            return None
+        with open(self.path, "rb") as f:
+            f.seek(p)
+            return json.loads(f.readline())
+
+
+class FullCorpusCap:
+    """整份报告的页；分报告处理 + 缓存上限，避免 1.4GB 全驻留。"""
+
+    def __init__(self, root, cap=30):
+        self.root = Path(root)
+        self.cap = cap
+        self.cache = {}
+
+    def pages(self, company, year):
+        key = (company, str(year))
+        if key not in self.cache:
+            if len(self.cache) >= self.cap:
+                self.cache.clear()
+            out = {}
+            p = self.root / company / f"{year}.json"
+            if p.exists():
+                d = json.load(open(p, encoding="utf-8"))
+                for pg in d["pages"]:
+                    rows, vals, units = [], {}, {}
+                    for t in pg.get("tables") or []:
+                        scale = t.get("unit_scale") or 1
+                        for r in t.get("rows") or []:
+                            lab = (r.get("label") or "").strip()
+                            if not lab:
+                                continue
+                            nums = [float(c["num"]) for c in (r.get("cells") or [])
+                                    if c.get("num") is not None]
+                            if not nums:
+                                continue
+                            if lab not in vals:
+                                rows.append(lab)
+                            vals.setdefault(lab, []).extend(nums)
+                            units.setdefault(lab, scale)
+                    out[int(pg["page"])] = am.Page(page=int(pg["page"]), text=pg.get("text") or "",
+                                                   rows=rows, row_vals=vals, row_units=units)
+            self.cache[key] = out
+        return self.cache[key]
+
+
+def build_prompt(texts, pages, question):
+    body = "\n\n".join("[page %s]\n%s" % (p, texts.get(str(p), texts.get(p, ""))) for p in pages)[:30000]
+    return (SYS + "\n\n" + SHOT + "\n\n--- Document ---\n" + body +
+            "\n--- End ---\n\nQ: " + question + "\nA:")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--limit", type=int, default=1462)
+    ap.add_argument("--rounds", type=int, default=3)
+    ap.add_argument("--out", default="out_judge_full.jsonl")
+    args = ap.parse_args()
+
+    qa = {q["id"]: q for q in (json.loads(l) for l in open(am.QA_PATH, encoding="utf-8") if l.strip())}
+    base = {}
+    for line in open(BASE, encoding="utf-8"):
+        r = json.loads(line)
+        base[r["id"]] = r
+    done = set()
+    if os.path.exists(args.out):
+        for line in open(args.out, encoding="utf-8"):
+            try:
+                done.add(json.loads(line)["id"])
+            except Exception:
+                pass
+    ids = [i for i in base if i in qa and i not in done]
+    # 按报告分组，减少语料反复加载
+    ids.sort(key=lambda i: (qa[i]["company"], str(qa[i]["year"]), i))
+    ids = ids[: args.limit]
+    print(f"待跑 {len(ids)}（已完成 {len(done)}）｜rounds≤{args.rounds}", flush=True)
+
+    store = CandStore(CANDS)
+    llm = Q4LLM()
+    corpus = FullCorpusCap(CORPUS)
+    bge = am.Retriever(am.INDEX)
+    ce = al.CERetriever(r"D:/RAG/table_qa/models/qwen3_reranker_unified")
+
+    f = open(args.out, "a", encoding="utf-8")
+    t0 = time.time()
+    st = [0, 0, 0]      # 基线 em2/em_paper/tol
+    st2 = [0, 0, 0]     # 判官后
+    st_s = [0, 0, 0.0]  # strict EM（判官）/ strict EM（基线）/ F1
+    cnt = {"NONE": 0, "MISSING": 0}
+    fix = brk = 0
+
+    for n, qid in enumerate(ids, 1):
+        q = qa[qid]
+        rec = store.get(qid)
+        if not rec:
+            continue
+        texts, cand = rec["texts"], rec["cand"]
+        pages = base[qid]["pages"]
+        # ── 第 1 轮：单轮基线 ──
+        out = llm.chat("", build_prompt(texts, pages, q["question"]), 512)
+        pred = am.parse_answer(out)
+        s = am.score(pred, float(q["answer"]))
+        st[0] += s["em2"]; st[1] += s["em_paper"]; st[2] += s["tol"]
+        ans51 = out
+        # ── 三态判官循环 ──
+        cur_pages, cur_pred = list(pages), pred
+        trace = []
+        for rnd in range(1, args.rounds + 1):
+            v, comps = ask_judge(llm, q["question"], ans51)
+            trace.append({"round": rnd, "verdict": v, "components": comps[:4],
+                          "pred": cur_pred})
+            if v == "NONE":
+                break
+            query = " ".join(comps) or q["question"]
+            coarse = bge.search(q["company"], str(q["year"]), query, 30)
+            pm = corpus.pages(q["company"], str(q["year"]))
+            cand_all = list(dict.fromkeys(list(cur_pages) + [p for p, _ in coarse]))
+            hits = ce.search(q["company"], str(q["year"]), q["question"], 5, cand_all, corpus)
+            np_ = sorted(p for p, _ in hits)
+            if not np_:
+                break
+            cur_pages = np_
+            body = "\n\n".join(f"[page {p}]\n{pm[p].text}" for p in cur_pages if p in pm)[:30000]
+            o2 = llm.chat("", SYS + "\n\n" + SHOT + "\n\n--- Document ---\n" + body +
+                          "\n--- End ---\n\nQ: " + q["question"] + "\nA:", 512)
+            p2 = am.parse_answer(o2)
+            if p2 is not None:
+                cur_pred, ans51 = p2, o2
+
+        s2 = am.score(cur_pred, float(q["answer"]))
+        st2[0] += s2["em2"]; st2[1] += s2["em_paper"]; st2[2] += s2["tol"]
+        _raw = answer_string(ans51)
+        st_s[0] += strict_em(_raw, float(q["answer"]))
+        st_s[1] += strict_em(answer_string(out), float(q["answer"]))
+        st_s[2] += f1(_raw, float(q["answer"]))
+        v1 = trace[0]["verdict"] if trace else "NONE"
+        cnt[v1] = cnt.get(v1, 0) + 1
+        fix += (not s["em_paper"]) and s2["em_paper"]
+        brk += s["em_paper"] and (not s2["em_paper"])
+        f.write(json.dumps({"id": qid, "gold": float(q["answer"]), "pred": cur_pred,
+                            "rounds": len(trace), "trace": trace,
+                            "base_pred": pred, "base_em": s["em_paper"], **s2},
+                           ensure_ascii=False) + "\n")
+        f.flush()
+        if n % 25 == 0:
+            el = time.time() - t0
+            print(f"  {n}/{len(ids)}  基线 EM {100*st[1]/n:.1f} Tol {100*st[2]/n:.1f}"
+                  f" → 判官 EM {100*st2[1]/n:.1f} Tol {100*st2[2]/n:.1f}"
+                  f"｜MISS {cnt['MISSING']}"
+                  f"｜{el/n:.1f}s/题 eta {el/n*(len(ids)-n)/60:.0f}min", flush=True)
+    f.close()
+
+    n = len(ids)
+    print(f"\n===== 全量 {n} 题 =====")
+    print(f"基线      EM2 {100*st[0]/n:.2f}%  EM(论) {100*st[1]/n:.2f}%  Tol {100*st[2]/n:.2f}%")
+    print(f"三态判官  EM2 {100*st2[0]/n:.2f}%  EM(论) {100*st2[1]/n:.2f}%  Tol {100*st2[2]/n:.2f}%"
+          f"｜Δ EM {100*(st2[1]-st[1])/n:+.2f}pp  Δ Tol {100*(st2[2]-st[2])/n:+.2f}pp")
+    print(f"严格口径（论文 §A.3）：基线 EM {100*st_s[1]/n:.2f}% → 判官 {100*st_s[0]/n:.2f}%"
+          f"（{100*(st_s[0]-st_s[1])/n:+.2f}pp）｜F1 {100*st_s[2]/n:.2f}%")
+    print(f"判官分布: {cnt}｜修好 {fix}｜改坏 {brk}｜调用 {llm.calls}｜{(time.time()-t0)/60:.1f} 分钟")
+
+
+if __name__ == "__main__":
+    main()
