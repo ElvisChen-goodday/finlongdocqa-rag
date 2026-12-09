@@ -14,10 +14,16 @@ Usage:
 import json
 import sys
 
-from em_paper import f1, norm
+from em_paper import answer_string, f1, norm
 
 REQUIRED = ("gold", "pred", "base_pred", "em_paper", "base_em",
             "tol", "base_tol", "strict_em", "base_strict", "reply", "base_reply")
+
+
+def ans_text(s):
+    """Accept either an already-extracted answer string or a raw model reply."""
+    a = answer_string(s)
+    return s if a is None else a
 
 
 def norm_tz(s):
@@ -63,8 +69,8 @@ def main():
         acc["em*"] += bool(r["em_paper"])
         acc["exact_base"] += r["base_pred"] is not None and float(r["base_pred"]) == float(g)
         acc["exact"] += r["pred"] is not None and float(r["pred"]) == float(g)
-        acc["tz_base"] += norm_tz(r["base_reply"]) == norm_tz(str(g))
-        acc["tz"] += norm_tz(r["reply"]) == norm_tz(str(g))
+        acc["tz_base"] += norm_tz(ans_text(r["base_reply"])) == norm_tz(str(g))
+        acc["tz"] += norm_tz(ans_text(r["reply"])) == norm_tz(str(g))
         acc["strict_base"] += bool(r["base_strict"])
         acc["strict"] += bool(r["strict_em"])
         acc["tol_base"] += bool(r["base_tol"])

@@ -149,6 +149,22 @@ Artifact chain (each file is produced by exactly one command above):
 Runtime: one 16 GB GPU for the CE reranker; generation is API-backed
 (5.6 s/question, 137 min for 1,462 questions). The 4B baseline needs ~16 GB VRAM.
 
+Import graph (entry points are the scripts you run; everything else is a library):
+
+```
+q4_judge_full.py  (full run)
+  ├─ agent_multiround      scoring, BGE Retriever, corpus helpers
+  ├─ agent_local           CERetriever (local cross-encoder)
+  ├─ q4_agent_a15          Q4LLM (OpenAI-compatible client), SYS / SHOT prompts
+  ├─ q4_judge3             ask_judge + JUDGE_SYS (two-state judge)
+  ├─ q4_loopB              CORPUS (page store)
+  └─ em_paper              normalization, strict EM / Tol / F1
+
+q4_judge3.py (300-question study) → same libraries, smaller pool (cands_A15)
+q4_eval.py / deepseek_eval.py     → prompt file in, answers out (no GPU)
+em_three_ways.py / analyze_*.py   → read a result JSONL, print metrics
+```
+
 ---
 
 ## Cost and headroom
