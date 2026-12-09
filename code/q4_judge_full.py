@@ -25,8 +25,11 @@ from q4_judge3 import ask_judge, JUDGE_SYS  # noqa: E402
 from q4_loopB import CORPUS        # noqa: E402
 from em_paper import answer_string, strict_em, f1  # noqa: E402
 
-CANDS = "lora/cands_all97.jsonl"
-BASE = "out_all97.jsonl"
+CANDS = os.environ.get("CANDS_ALL97", "lora/cands_all97.jsonl")
+BASE = os.environ.get("BASE_ALL97", "out_all97.jsonl")
+RERANK = os.environ.get("RERANK_MODEL",
+                        str(Path(__file__).resolve().parent / "models" / "qwen3_reranker_unified"))
+META = "results_meta.json"
 
 
 class CandStore:
@@ -102,6 +105,8 @@ def main():
     ap.add_argument("--limit", type=int, default=1462)
     ap.add_argument("--rounds", type=int, default=3)
     ap.add_argument("--out", default="out_judge_full.jsonl")
+    ap.add_argument("--safe-final", action="store_true",
+                    help="judge the last round's answer too, so no unjudged answer is emitted")
     args = ap.parse_args()
 
     qa = {q["id"]: q for q in (json.loads(l) for l in open(am.QA_PATH, encoding="utf-8") if l.strip())}
@@ -126,7 +131,7 @@ def main():
     llm = Q4LLM()
     corpus = FullCorpusCap(CORPUS)
     bge = am.Retriever(am.INDEX)
-    ce = al.CERetriever(r"D:/RAG/table_qa/models/qwen3_reranker_unified")
+    ce = al.CERetriever(RERANK)
 
     f = open(args.out, "a", encoding="utf-8")
     t0 = time.time()
@@ -174,19 +179,31 @@ def main():
             if p2 is not None:
                 cur_pred, ans51 = p2, o2
 
+        # ── 末轮保险：最后一轮重解后没有再复判，这里补一次，保证输出的答案都被判过 ──
+        if args.safe_final and trace and trace[-1]["verdict"] != "NONE" and len(trace) >= 1:
+            v, comps = ask_judge(llm, q["question"], ans51)
+            trace.append({"round": len(trace) + 1, "verdict": v, "components": comps[:4],
+                          "pred": cur_pred, "final_check": True})
+
         s2 = am.score(cur_pred, float(q["answer"]))
         st2[0] += s2["em2"]; st2[1] += s2["em_paper"]; st2[2] += s2["tol"]
-        _raw = answer_string(ans51)
-        st_s[0] += strict_em(_raw, float(q["answer"]))
-        st_s[1] += strict_em(answer_string(out), float(q["answer"]))
-        st_s[2] += f1(_raw, float(q["answer"]))
+        raw_pred = answer_string(ans51)
+        raw_base = answer_string(out)
+        st_s[0] += strict_em(raw_pred, float(q["answer"]))
+        st_s[1] += strict_em(raw_base, float(q["answer"]))
+        st_s[2] += f1(raw_pred, float(q["answer"]))
         v1 = trace[0]["verdict"] if trace else "NONE"
         cnt[v1] = cnt.get(v1, 0) + 1
         fix += (not s["em_paper"]) and s2["em_paper"]
         brk += s["em_paper"] and (not s2["em_paper"])
         f.write(json.dumps({"id": qid, "gold": float(q["answer"]), "pred": cur_pred,
                             "rounds": len(trace), "trace": trace,
-                            "base_pred": pred, "base_em": s["em_paper"], **s2},
+                            "base_pred": pred, "base_em": s["em_paper"], **s2,
+                            "base_tol": s["tol"],
+                            "reply": raw_pred, "base_reply": raw_base,
+                            "strict_em": strict_em(raw_pred, float(q["answer"])),
+                            "base_strict": strict_em(raw_base, float(q["answer"])),
+                            "f1": f1(raw_pred, float(q["answer"]))},
                            ensure_ascii=False) + "\n")
         f.flush()
         if n % 25 == 0:
@@ -205,6 +222,27 @@ def main():
     print(f"严格口径（论文 §A.3）：基线 EM {100*st_s[1]/n:.2f}% → 判官 {100*st_s[0]/n:.2f}%"
           f"（{100*(st_s[0]-st_s[1])/n:+.2f}pp）｜F1 {100*st_s[2]/n:.2f}%")
     print(f"判官分布: {cnt}｜修好 {fix}｜改坏 {brk}｜调用 {llm.calls}｜{(time.time()-t0)/60:.1f} 分钟")
+
+    # 机器生成的指标 sidecar：下游脚本只读这个文件，杜绝手填数字
+    meta = {
+        "n": n, "rounds_cap": args.rounds, "safe_final": args.safe_final,
+        "verdicts": cnt, "fixed": fix, "broken": brk, "calls": llm.calls,
+        "minutes": round((time.time() - t0) / 60, 2),
+        "baseline": {"em2": 100 * st[0] / n, "em_legacy": 100 * st[1] / n,
+                     "tol": 100 * st[2] / n, "strict_em": 100 * st_s[1] / n},
+        "judge": {"em2": 100 * st2[0] / n, "em_legacy": 100 * st2[1] / n,
+                  "tol": 100 * st2[2] / n, "strict_em": 100 * st_s[0] / n,
+                  "f1": 100 * st_s[2] / n},
+        "delta": {"em2": 100 * (st2[0] - st[0]) / n,
+                  "em_legacy": 100 * (st2[1] - st[1]) / n,
+                  "tol": 100 * (st2[2] - st[2]) / n,
+                  "strict_em": 100 * (st_s[0] - st_s[1]) / n},
+        "out": args.out,
+    }
+    side = os.path.splitext(args.out)[0] + ".metrics.json"
+    with open(side, "w", encoding="utf-8") as g:
+        json.dump(meta, g, ensure_ascii=False, indent=2)
+    print(f"指标已写入 {side}")
 
 
 if __name__ == "__main__":

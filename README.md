@@ -99,29 +99,82 @@ independent is the answer-side completeness check, which is what the final syste
 ## Reproduce
 
 ```bash
-# 1) data: papers' benchmark (PDFs + QA jsonl)
+# 0) environment
+pip install -r requirements.txt
+export RERANK_MODEL=/path/to/qwen3_reranker_unified    # local cross-encoder
+export Q4_BASE=http://<host>:8001/v1 Q4_KEY=... Q4_MODEL=Qwen4-35B-A3B-NVFP4
+
+# 1) data — the benchmark's PDFs + QA jsonl
 #    https://github.com/AI-Application-and-Integration-Lab/FinLongDocQA
-#    place as: finlongdoc_corpus/<COMPANY>/<YEAR>.json  and  finlongdoc_qa.jsonl
+#    -> finlongdoc_corpus/<COMPANY>/<YEAR>.json  and  finlongdoc_qa.jsonl
 
 # 2) corpus + page index
-python code/build_finlongdoc_corpus.py          # PDFs -> page-level markdown + tables
-python code/build_bge_index.py                  # BGE-M3 page vectors
+python code/build_finlongdoc_corpus.py      # PDFs -> page-level markdown (tables kept)
+python code/build_bge_index.py              # BGE-M3 page vectors
 
-# 3) candidates + CE rerank
-python code/build_two_path_cands.py             # 20-page pool per question
-python code/build_facts_pack.py                 # rows/values for the judge
+# 3) candidate pool: 20 pages/question (table path + text path, deduped)
+python code/build_cands_all97.py            # -> lora/cands_all97.jsonl  (154 MB, not shipped)
+python code/build_facts_pack.py             # -> rows/values used by the judge
 
-# 4) the reported run (Qwen4 endpoint, OpenAI-compatible)
-export Q4_KEY=...  Q4_BASE=http://<host>:8001/v1  Q4_MODEL=Qwen4-35B-A3B-NVFP4
-python code/q4_judge_full.py --limit 1462 --rounds 3 --out out_judge_full_strict.jsonl
+# 4) the 5 pages each question is answered from (frozen so every arm sees the same input)
+bash code/run_all97.sh                      # -> out_all97.jsonl
 
-# 5) metrics (paper §A.3 + our legacy variants)
-python code/em_three_ways.py                    # EM2 / EM* / trailing-zero-normalized
-python code/calib_strict_em.py                  # strict EM calibration on the 300 subset
+# 5) the reported run  (also writes out_judge_full_strict.metrics.json)
+python code/q4_judge_full.py --limit 1462 --rounds 3 --safe-final \
+       --out out_judge_full_strict.jsonl
+
+# 6) metrics — recomputed from the jsonl, no literals anywhere in the scripts
+python code/em_three_ways.py out_judge_full_strict.jsonl
+python code/analyze_ceiling.py out_judge_full_strict.jsonl lora/cands_all97.jsonl
+
+# 7) the 300-question design study (A15 15+15 pool)
+python code/build_prompts_a15.py            # -> prompts_a15.jsonl
+python code/q4_eval.py prompts_a15.jsonl out_q4_5p300.jsonl
+python code/q4_judge3.py --limit 300 --out out_judge3.jsonl
 ```
 
-Hardware/runtime: one 16 GB GPU for the CE reranker; generation is API-backed
-(~5.7 s/question, ~2.3 h for 1,462 questions). The 4B baseline needs ~16 GB VRAM.
+Artifact chain (each file is produced by exactly one command above):
+
+| artifact | producer | shipped |
+|---|---|---|
+| `lora/cands_all97.jsonl` (154 MB) | `build_cands_all97.py` | no (too large) |
+| `lora/cands_A15.jsonl` | `build_two_path_cands.py` | no |
+| `prompts_a15.jsonl` | `build_prompts_a15.py` | no |
+| `out_all97.jsonl` | `run_all97.sh` (4B + LoRA) | yes |
+| `out_q4_5p300.jsonl`, `out_q4_30p300.jsonl` | `q4_eval.py` | yes |
+| `out_judge3.jsonl` | `q4_judge3.py` | yes |
+| `out_judge_full_strict.jsonl` + `.metrics.json` | `q4_judge_full.py` | yes |
+| `out_ds_flash_{5p,30p}.jsonl` | `deepseek_eval.py` | yes |
+
+Runtime: one 16 GB GPU for the CE reranker; generation is API-backed
+(5.6 s/question, 137 min for 1,462 questions). The 4B baseline needs ~16 GB VRAM.
+
+---
+
+## Cost and headroom
+
+| per full run | value |
+|---|---|
+| model calls | 3,838 for 1,462 questions (2.63 per question) |
+| judge-side calls | 2,376 (62% of all calls) |
+| calls per net-fixed answer | 57 |
+| wall clock | 137 min → 5.6 s/question, 94 min per 1,000 questions |
+| average rounds | 1.27 (83% of questions stop after one round) |
+
+Where the remaining headroom is — of the 245 triggered questions:
+
+| outcome | n |
+|---|---|
+| ended correct | 64 (42 were wrong before the trigger) |
+| still wrong | 181 |
+| — gold value absent from the whole 20-page pool | **160 (88.4%)** |
+| — gold value in the pool, wrong cell/arithmetic chosen | 21 (11.6%) |
+
+A perfect solver restricted to the same pool would add at most **+1.4pp** on top of the
+current +2.9pp. The other 88% are retrieval misses, and a judge that only checks whether
+*account names* appear cannot see them. Raising the ceiling needs a value-aware judge —
+which is exactly the road we abandoned, because every value-level judge we built anchored
+on the candidate answer (see negative results).
 
 ---
 
@@ -145,8 +198,9 @@ Hardware/runtime: one 16 GB GPU for the CE reranker; generation is API-backed
   impossible for half the corpus.
 * 49.5% of gold operands do not appear in any structured table row (prose only), so cell-level
   checks cannot cover them.
-* The judge never sees the pages: it detects *missing components*, not wrong numbers. Retrieval
-  failures that leave all account names present are invisible to it (≈75% of total retrieval misses).
+* The judge never sees the pages: it detects *missing components*, not wrong numbers. Measured
+  on the 181 triggered-but-unfixed questions, **88.4%** are cases where the gold value is absent
+  from the entire candidate pool — invisible to a component-level judge.
 * Dataset licence is the benchmark's own (NTU AI²Lab); no benchmark data is redistributed here.
 
 ## Contents

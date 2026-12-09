@@ -52,7 +52,10 @@ class RowMatcher:
 
 if __name__ == "__main__":
     import sys
-    m = RowMatcher(r"D:/RAG/table_qa/models/qwen3_reranker_unified")
+    import os
+    m = RowMatcher(os.environ.get(
+        "RERANK_MODEL",
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "qwen3_reranker_unified")))
     rows = ["Total net sales", "Net revenue", "Services net sales", "Total assets",
             "Earnings before interest and taxes", "Market cap", "Interest expense, net of capitalized interest"]
     for acc in ["net sales", "EBIT", "market capitalization", "capitalized interest", "average total assets"]:

@@ -1,0 +1,15 @@
+# Tested on Windows 11 + CUDA 12.8, Python 3.11
+#
+# torch 2.11.0+cu128 / transformers 5.17.0 / numpy 2.4.6 / requests 2.34.2
+# Older versions likely work; the pinned ones are what produced the shipped results.
+
+torch>=2.4            # +cuXXX build matching your GPU
+transformers>=4.46
+numpy>=1.26
+requests>=2.31
+
+# optional: BM25 baseline path in build_two_path_cands.py
+# rank_bm25>=0.2
+
+# A local Qwen3-Reranker checkpoint is required as the cross-encoder
+# (qwen3_reranker_unified). Point RERANK_MODEL at it, or place it in code/models/.

@@ -29,9 +29,10 @@ BASE = os.environ.get("Q4_BASE", "http://192.168.1.48:8001/v1")
 MODEL = os.environ.get("Q4_MODEL", "Qwen4-35B-A3B-NVFP4")
 KEY = os.environ["Q4_KEY"]
 MAXC = 30000
-PACK = r"D:/RAG/table_qa/lora/pack_reports.jsonl"
-CANDS = r"D:/RAG/table_qa/lora/cands_A15.jsonl"
-RR = r"D:/RAG/table_qa/models/qwen3_reranker_unified"
+_HERE = os.path.dirname(os.path.abspath(__file__))
+PACK = os.environ.get("PACK_A15", os.path.join(_HERE, "lora", "pack_reports.jsonl"))
+CANDS = os.environ.get("CANDS_A15", os.path.join(_HERE, "lora", "cands_A15.jsonl"))
+RR = os.environ.get("RERANK_MODEL", os.path.join(_HERE, "models", "qwen3_reranker_unified"))
 
 SYS = ("You are a financial analyst. You are given pages from a company's annual report (10-K) in "
        "markdown. Answer the question with a single numeric answer. If the question asks for a "

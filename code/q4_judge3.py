@@ -86,7 +86,7 @@ class Agent3:
         s = am.score(pred, float(q["answer"]))
         raw = answer_string(ans)
         return {"id": q["id"], "gold": float(q["answer"]), "pred": pred,
-                "rounds": len(trace), "trace": trace, "reply": (ans or "")[-400:],
+                "rounds": len(trace), "trace": trace, "reply": ans or "",
                 "strict_em": strict_em(raw, float(q["answer"])),
                 "strict_f1": f1(raw, float(q["answer"])), **s}
 
@@ -106,7 +106,7 @@ def main():
     llm = Q4LLM()
     corpus = FullCorpus(CORPUS)
     bge = am.Retriever(am.INDEX)
-    ce = al.CERetriever(r"D:/RAG/table_qa/models/qwen3_reranker_unified")
+    ce = al.CERetriever(os.environ.get("RERANK_MODEL", "models/qwen3_reranker_unified"))
     agent = Agent3(llm, corpus, bge, ce, rounds=args.rounds)
 
     f = open(args.out, "w", encoding="utf-8")
@@ -126,6 +126,12 @@ def main():
         b = solver[qid]["em_paper"]
         fix += (not b) and r["em_paper"]
         brk += b and (not r["em_paper"])
+        # 基线侧的完整记录，供 em_three_ways.py 离线复算（不再依赖手填数字）
+        r.update({"base_em": b, "base_pred": solver[qid].get("pred"),
+                  "base_tol": solver[qid].get("tol", False),
+                  "base_reply": solver[qid].get("reply", ""),
+                  "base_strict": strict_em(answer_string(solver[qid].get("reply", "")),
+                                           float(q["answer"]))})
         f.write(json.dumps(r, ensure_ascii=False) + "\n"); f.flush()
         if i % 20 == 0:
             el = time.time() - t0
