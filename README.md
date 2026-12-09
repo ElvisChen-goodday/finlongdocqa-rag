@@ -7,7 +7,7 @@ answer is provably incomplete.
 Evaluated on [FinLongDocQA](https://github.com/AI-Application-and-Integration-Lab/FinLongDocQA)
 — 1,462 questions from 97 company-level held-out reports.
 
-**Headline:** single-round **Tol 47.63 → 50.45** (+2.8pp), strict EM **38.09 → 40.22**
+**Headline:** single-round **Tol 47.67 → 50.48** (+2.8pp), strict EM **38.17 → 40.29**
 (+2.1pp) on 1,462 questions, with **42 fixed / 0 broken** answers.
 
 ---
@@ -22,9 +22,9 @@ the paper's §A.3; `Strict EM` = normalized string equality (§A.3).
 | Configuration | EM2 | EM* | Tol | Strict EM | F1 |
 |---|---|---|---|---|---|
 | Qwen3-4B + LoRA, 5 pages | 27.36 | 29.69 | 35.77 | – | – |
-| Qwen4-35B-A3B, 5 pages (baseline) | 49.07 | 50.31 | 47.63 | 38.09 | – |
-| **+ two-state judge** | **51.89** | **53.19** | **50.45** | **40.22** | **40.70** |
-| Δ | +2.82 | +2.88 | +2.82 | +2.13 | – |
+| Qwen4-35B-A3B, 5 pages (baseline) | 49.11 | 50.34 | 47.67 | 38.17 | – |
+| **+ two-state judge** | **51.92** | **53.21** | **50.48** | **40.29** | **40.77** |
+| Δ | +2.80 | +2.87 | +2.80 | +2.12 | – |
 
 Paper's reported numbers (their own 7,527-question split, **not** this subset):
 Gemini-3-Flash single-round 33.03 EM / 41.93 Tol; FinLongDocAgent 41.34 EM / 43.54 Tol / 51.29 F1.
@@ -68,8 +68,8 @@ Why the repair is a **union**, never a replacement: replacing the page set dropp
 pages in 14/34 triggered questions (net −2.0pp); keeping them and re-ranking the union
 removes that failure mode entirely.
 
-Judge stats on 1,462 questions: `NONE 1,212 | MISSING 245`, 42 fixed, 0 broken,
-3,838 model calls, 137 minutes.
+Judge stats on 1,462 questions: `NONE 1,217 | MISSING 245`, 42 fixed, 0 broken,
+3,988 model calls, 146 minutes.
 
 ![architecture](diagrams/architecture.png)
 
@@ -148,7 +148,7 @@ Artifact chain (each file is produced by exactly one command above):
 | `out_ds_flash_{5p,30p}.jsonl` | `deepseek_eval.py` | yes |
 
 Runtime: one 16 GB GPU for the CE reranker; generation is API-backed
-(5.6 s/question, 137 min for 1,462 questions). The 4B baseline needs ~16 GB VRAM.
+(6.0 s/question, 146 min for 1,462 questions). The 4B baseline needs ~16 GB VRAM.
 
 Import graph (entry points are the scripts you run; everything else is a library):
 
@@ -172,11 +172,11 @@ em_three_ways.py / analyze_*.py   → read a result JSONL, print metrics
 
 | per full run | value |
 |---|---|
-| model calls | 3,838 for 1,462 questions (2.63 per question) |
-| judge-side calls | 2,376 (62% of all calls) |
-| calls per net-fixed answer | 57 |
-| wall clock | 137 min → 5.6 s/question, 94 min per 1,000 questions |
-| average rounds | 1.27 (83% of questions stop after one round) |
+| model calls | 3,988 for 1,462 questions (2.73 per question) |
+| judge-side calls | 2,526 (63% of all calls) |
+| calls per net-fixed answer | 60 |
+| wall clock | 146 min → 6.0 s/question, 100 min per 1,000 questions |
+| average rounds | 1.36 (83% of questions stop after exactly one round) |
 
 Where the remaining headroom is — of the 245 triggered questions:
 
@@ -198,10 +198,14 @@ on the candidate answer (see negative results).
 ## Metric caveats (read before comparing with the paper)
 
 * The paper's EM is **normalized string equality**. Three defensible readings of "normalized"
-  differ by up to **11.7pp on the same predictions**: strict 40.22 / trailing-zero-normalized
-  46.51 / 2-decimals 51.89. Only **Tol** is unambiguous, so cross-system comparisons should use Tol.
-* Re-running the identical configuration (temperature 0) changes **5.0% of answers**, moving
-  EM by ±0.35pp. Differences below ~0.5pp are noise.
+  differ by up to **11.7pp on the same predictions**: strict 40.29 / trailing-zero-normalized
+  46.44 / 2-decimals 51.92. Only **Tol** is unambiguous, so cross-system comparisons should use Tol.
+* Re-running this exact code is **deterministic**: two independent full runs (about five hours
+  apart, one of them interrupted twice by a CUDA fault and resumed) produced **1,462/1,462
+  identical answers and identical judge verdicts**. An earlier draft of this README claimed
+  ±0.35pp rerun noise; that measurement actually compared two different *code versions*
+  (a WORDING branch present vs removed), not two reruns. Sub-0.5pp differences between runs
+  therefore come from code or data changes, not from stochasticity.
 * Our gold answers are stored as floats, so `23.0` vs `23` and `20.10` vs `20.1` are counted as
   errors under strict EM. The paper does not state whether it strips trailing zeros.
 

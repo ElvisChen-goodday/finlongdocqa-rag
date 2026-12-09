@@ -214,29 +214,56 @@ def main():
                   f"｜{el/n:.1f}s/题 eta {el/n*(len(ids)-n)/60:.0f}min", flush=True)
     f.close()
 
-    n = len(ids)
+    # ── 汇总一律从输出文件重算：续跑时 n 也是全量，不会只统计本次那批 ──
+    rows_all = [json.loads(l) for l in open(args.out, encoding="utf-8") if l.strip()]
+    n = len(rows_all)
+    agg = lambda key: sum(1 for r in rows_all if r.get(key))
+    base_em2 = sum(1 for r in rows_all if r.get("base_pred") is not None
+                   and round(float(r["base_pred"]), 2) == round(float(r["gold"]), 2))
+    judge_em2 = sum(1 for r in rows_all if r.get("pred") is not None
+                    and round(float(r["pred"]), 2) == round(float(r["gold"]), 2))
+    fixed = sum(1 for r in rows_all if (not r["base_em"]) and r["em_paper"])
+    broken = sum(1 for r in rows_all if r["base_em"] and (not r["em_paper"]))
+    verdicts = {"NONE": 0, "MISSING": 0}
+    for r in rows_all:
+        v = r["trace"][0]["verdict"] if r["trace"] else "NONE"
+        verdicts[v] = verdicts.get(v, 0) + 1
+
     print(f"\n===== 全量 {n} 题 =====")
-    print(f"基线      EM2 {100*st[0]/n:.2f}%  EM(论) {100*st[1]/n:.2f}%  Tol {100*st[2]/n:.2f}%")
-    print(f"三态判官  EM2 {100*st2[0]/n:.2f}%  EM(论) {100*st2[1]/n:.2f}%  Tol {100*st2[2]/n:.2f}%"
-          f"｜Δ EM {100*(st2[1]-st[1])/n:+.2f}pp  Δ Tol {100*(st2[2]-st[2])/n:+.2f}pp")
-    print(f"严格口径（论文 §A.3）：基线 EM {100*st_s[1]/n:.2f}% → 判官 {100*st_s[0]/n:.2f}%"
-          f"（{100*(st_s[0]-st_s[1])/n:+.2f}pp）｜F1 {100*st_s[2]/n:.2f}%")
-    print(f"判官分布: {cnt}｜修好 {fix}｜改坏 {brk}｜调用 {llm.calls}｜{(time.time()-t0)/60:.1f} 分钟")
+    print(f"基线      EM2 {100*base_em2/n:.2f}%  EM(论) {100*agg('base_em')/n:.2f}%"
+          f"  Tol {100*agg('base_tol')/n:.2f}%  strict {100*agg('base_strict')/n:.2f}%")
+    print(f"三态判官  EM2 {100*judge_em2/n:.2f}%  EM(论) {100*agg('em_paper')/n:.2f}%"
+          f"  Tol {100*agg('tol')/n:.2f}%  strict {100*agg('strict_em')/n:.2f}%"
+          f"  F1 {100*sum(r['f1'] for r in rows_all)/n:.2f}%")
+    print(f"Δ EM2 {100*(judge_em2-base_em2)/n:+.2f}pp"
+          f"｜Δ EM(论) {100*(agg('em_paper')-agg('base_em'))/n:+.2f}pp"
+          f"｜Δ Tol {100*(agg('tol')-agg('base_tol'))/n:+.2f}pp"
+          f"｜Δ strict {100*(agg('strict_em')-agg('base_strict'))/n:+.2f}pp")
+    print(f"判官分布: {verdicts}｜修好 {fixed}｜改坏 {broken}"
+          f"｜调用 {llm.calls}｜{(time.time()-t0)/60:.1f} 分钟")
+
+    # 续跑时 llm.calls 只含本进程；从 trace 重建全量调用数（±0.3%，见 README）
+    calls_est = 0
+    for r in rows_all:
+        tr = r.get("trace") or []
+        calls_est += 1 + len(tr) + sum(
+            1 for e in tr if e.get("verdict") == "MISSING" and not e.get("final_check"))
 
     # 机器生成的指标 sidecar：下游脚本只读这个文件，杜绝手填数字
     meta = {
         "n": n, "rounds_cap": args.rounds, "safe_final": args.safe_final,
-        "verdicts": cnt, "fixed": fix, "broken": brk, "calls": llm.calls,
+        "verdicts": verdicts, "fixed": fixed, "broken": broken,
+        "calls": llm.calls, "calls_estimate": calls_est,
         "minutes": round((time.time() - t0) / 60, 2),
-        "baseline": {"em2": 100 * st[0] / n, "em_legacy": 100 * st[1] / n,
-                     "tol": 100 * st[2] / n, "strict_em": 100 * st_s[1] / n},
-        "judge": {"em2": 100 * st2[0] / n, "em_legacy": 100 * st2[1] / n,
-                  "tol": 100 * st2[2] / n, "strict_em": 100 * st_s[0] / n,
-                  "f1": 100 * st_s[2] / n},
-        "delta": {"em2": 100 * (st2[0] - st[0]) / n,
-                  "em_legacy": 100 * (st2[1] - st[1]) / n,
-                  "tol": 100 * (st2[2] - st[2]) / n,
-                  "strict_em": 100 * (st_s[0] - st_s[1]) / n},
+        "baseline": {"em2": 100 * base_em2 / n, "em_legacy": 100 * agg("base_em") / n,
+                     "tol": 100 * agg("base_tol") / n, "strict_em": 100 * agg("base_strict") / n},
+        "judge": {"em2": 100 * judge_em2 / n, "em_legacy": 100 * agg("em_paper") / n,
+                  "tol": 100 * agg("tol") / n, "strict_em": 100 * agg("strict_em") / n,
+                  "f1": 100 * sum(r["f1"] for r in rows_all) / n},
+        "delta": {"em2": 100 * (judge_em2 - base_em2) / n,
+                  "em_legacy": 100 * (agg("em_paper") - agg("base_em")) / n,
+                  "tol": 100 * (agg("tol") - agg("base_tol")) / n,
+                  "strict_em": 100 * (agg("strict_em") - agg("base_strict")) / n},
         "out": args.out,
     }
     side = os.path.splitext(args.out)[0] + ".metrics.json"
