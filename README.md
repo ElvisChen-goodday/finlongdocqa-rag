@@ -1,6 +1,6 @@
 # FinLongDocQA-RAG
 
-Document-level numerical QA over financial reports: a page-level retrievial pipeline
+Document-level numerical QA over financial reports: a page-level retrieval pipeline
 with a **two-state answer judge** (NONE / MISSING) that re-retrieves only when the
 answer is provably incomplete.
 
