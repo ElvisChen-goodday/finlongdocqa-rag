@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: >-
+  This repository is a third-party evaluation pipeline. If you use it, please cite the
+  FinLongDocQA benchmark paper below as well.
+title: "FinLongDocQA-RAG: page-level retrieval with a two-state answer judge"
+type: software
+authors:
+  - family-names: Chen
+    given-names: Ziyin
+version: 0.1.0
+date-released: 2026-12-09
+license: MIT
+repository-code: "https://github.com/ElvisChen-goodday/finlongdocqa-rag"
+references:
+  - type: article
+    title: >-
+      Document-Level Numerical Reasoning across Single and Multiple Tables in Financial
+      Reports
+    authors:
+      - family-names: Wang
+        given-names: Yi-Cheng
+      - family-names: Wang
+        given-names: Wei-An
+      - family-names: Chen
+        given-names: Chu-Song
+    year: 2026
+    journal: "arXiv preprint arXiv:2604.03664"
+    url: "https://arxiv.org/abs/2604.03664"

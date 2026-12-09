@@ -99,8 +99,9 @@ independent is the answer-side completeness check, which is what the final syste
 ## Reproduce
 
 ```bash
-# 0) environment
+# 0) environment + metric self-test (no data, no GPU, no API key needed)
 pip install -r requirements.txt
+python code/selftest.py                     # 29 assertions on normalization / EM / Tol / F1
 export RERANK_MODEL=/path/to/qwen3_reranker_unified    # local cross-encoder
 export Q4_BASE=http://<host>:8001/v1 Q4_KEY=... Q4_MODEL=Qwen4-35B-A3B-NVFP4
 
@@ -222,9 +223,24 @@ on the candidate answer (see negative results).
 ## Contents
 
 ```
-code/       pipeline, judges, metrics, diagnostics (36 files)
+code/       pipeline, judges, metrics, diagnostics (39 files, selftest included)
 results/    the JSONL runs quoted above
 diagrams/   architecture (HTML + PNG)
+samples/    artifact schemas — no benchmark data is redistributed
 ```
 
-Code: MIT. Dataset and paper text remain with their original authors.
+Code: MIT (see `LICENSE`). Dataset and paper text remain with their original authors.
+
+## Citation
+
+```bibtex
+@article{wang2026finlongdocqa,
+  title={Document-Level Numerical Reasoning across Single and Multiple Tables in Financial Reports},
+  author={Wang, Yi-Cheng and Wang, Wei-An and Chen, Chu-Song},
+  journal={arXiv preprint arXiv:2604.03664},
+  year={2026}
+}
+```
+
+Benchmark: https://github.com/AI-Application-and-Integration-Lab/FinLongDocQA ·
+paper: https://arxiv.org/abs/2604.03664

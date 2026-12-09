@@ -1,0 +1,84 @@
+# Artifact schemas
+
+No benchmark content is redistributed in this repository (the dataset has its own licence
+with the original authors). These are the **schemas** of the intermediate files, so you can
+build and check them without shipping 154 MB of report text.
+
+Every file is JSONL — one JSON object per line, UTF-8, no trailing commas.
+
+## `finlongdoc_qa.jsonl` — the benchmark questions (you supply this)
+
+```json
+{"id": "<str, unique>", "company": "<str, ticker>", "year": <int>,
+ "question": "<str>", "answer": <float>, "type": "table|mixed|text"}
+```
+
+## `lora/cands_all97.jsonl` — 20-page candidate pool (154 MB, not shipped)
+
+Produced by `build_cands_all97.py`. `cand` is the page-id list in retrieval order;
+`texts` maps page-id → markdown (tables kept as markdown), truncated per page upstream.
+
+```json
+{"id": "<str>", "q": "<str>", "gold": <float>, "type": "table|mixed|text",
+ "gold_pages": [<int>, ...],
+ "cand": [<int> ×20],
+ "texts": {"<page-id>": "<markdown page>", ...}}      // exactly the keys in `cand`
+```
+
+## `lora/cands_A15.jsonl` — the 300-question A15 pool
+
+Same schema as above, but `cand` holds the 15+15 dual-path union instead of the flat 20.
+
+## `prompts_a15.jsonl` — ready-to-send prompts
+
+Produced by `build_prompts_a15.py`. Consumed by `q4_eval.py` / `deepseek_eval.py`, i.e. the
+prompt is already assembled, so evaluation needs no GPU and no corpus.
+
+```json
+{"id": "<str>", "gold": <float>, "pages": [<int>, ...],
+ "prompt": "<SYS + SHOT + [page n] blocks + question>"}
+```
+
+## `out_all97.jsonl` — the frozen page choice (4B baseline arm)
+
+The 5 pages each question is answered from. Every arm reuses these pages, so differences
+between arms come from the model, not from re-retrieval.
+
+```json
+{"id": "<str>", "gold": <float>, "pred": <float|null>, "reply": "<raw model text>",
+ "pages": [<int> ×5], "em2": <bool>, "em_paper": <bool>, "tol": <bool>}
+```
+
+## `out_judge_full_strict.jsonl` — the reported two-state-judge run
+
+Produced by `q4_judge_full.py --safe-final`. `reply` / `base_reply` hold the **extracted
+answer string** (everything after the last `ANSWER:`), which is what strict EM compares.
+
+```json
+{"id": "<str>", "gold": <float>,
+ "pred": <float|null>, "base_pred": <float|null>,
+ "reply": "<answer string>", "base_reply": "<answer string>",
+ "em2": <bool>, "em_paper": <bool>, "base_em": <bool>,
+ "tol": <bool>, "base_tol": <bool>,
+ "strict_em": <bool>, "base_strict": <bool>, "f1": <float>,
+ "rounds": <int>, "trace": [
+    {"round": <int>, "verdict": "NONE|MISSING",
+     "components": ["<missing component>", ...], "pred": <float|null>},
+    {"round": <int>, "verdict": "...", "final_check": true}    // only with --safe-final
+ ]}
+```
+
+## `out_judge_full_strict.metrics.json` — machine-written summary
+
+Written by the run itself (never by hand). `em_three_ways.py` recomputes the same numbers
+from the JSONL; if the two disagree, the JSONL wins.
+
+```json
+{"n": <int>, "rounds_cap": <int>, "safe_final": <bool>,
+ "verdicts": {"NONE": <int>, "MISSING": <int>},
+ "fixed": <int>, "broken": <int>, "calls": <int>, "minutes": <float>,
+ "baseline": {"em2": <pct>, "em_legacy": <pct>, "tol": <pct>, "strict_em": <pct>},
+ "judge":     {"em2": <pct>, "em_legacy": <pct>, "tol": <pct>, "strict_em": <pct>, "f1": <pct>},
+ "delta":     {"em2": <pp>,  "em_legacy": <pp>,  "tol": <pp>,  "strict_em": <pp>},
+ "out": "<path>"}
+```
