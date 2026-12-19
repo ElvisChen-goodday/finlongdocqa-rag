@@ -26,8 +26,9 @@ sys.path.insert(0, str(Path(__file__).parent))
 import agent_multiround as am      # noqa: E402
 import agent_local as al           # noqa: E402
 from q4_agent_a15 import Q4LLM, SYS, SHOT  # noqa: E402  (SYS/SHOT = 基线提示，逐字一致)
+import fdl_paths as P
 
-CORPUS = Path(r"D:/RAG/finlongdoc_corpus")
+CORPUS = P.CORPUS
 
 
 class FullCorpus:
@@ -143,7 +144,7 @@ def main():
     llm = Q4LLM()
     corpus = FullCorpus(CORPUS)
     bge = am.Retriever(am.INDEX)
-    ce = al.CERetriever(r"D:/RAG/table_qa/models/qwen3_reranker_unified")
+    ce = al.CERetriever(P.RERANK_MODEL)
     judge = am.DocJudge(corpus, ce=None)
     agent = BAgent(llm, corpus, bge, ce, judge, am.ExpansionAgent(llm),
                    mode=args.mode, rounds=args.rounds, topk=args.topk)

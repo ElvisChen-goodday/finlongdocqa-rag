@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """BGE-M3 全量页级索引
 
-输入：D:/RAG/finlongdoc_corpus/<TICKER>/<YEAR>.json（219,631 页）
-输出：D:/RAG/finlongdoc_index/
+输入：finlongdoc_corpus/<TICKER>/<YEAR>.json（219,631 页）
+输出：finlongdoc_index/
   vectors.npy   float16 [N,1024]，已 L2 归一化
   meta.jsonl    每行 {i, company, year, page, nchars}
 用法：python build_bge_index.py [--max-len 1024] [--batch 32]
@@ -15,9 +15,10 @@ from pathlib import Path
 import numpy as np
 import torch
 from transformers import AutoTokenizer, AutoModel
+import fdl_paths as P
 
-CORPUS = Path(r"D:/RAG/finlongdoc_corpus")
-OUT = Path(r"D:/RAG/finlongdoc_index")
+CORPUS = P.CORPUS
+OUT = P.INDEX
 
 
 def main():

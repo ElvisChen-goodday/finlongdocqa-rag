@@ -9,15 +9,16 @@
   5. 分隔行识别；单表格块（≥2 行）；表在页内不跨页（已实测 0 例断裂）
   6. 正文与表格分开存，表格前后注释保留在 text 里
 
-输出：D:/RAG/finlongdoc_corpus/<TICKER>/<YEAR>.json
+输出：finlongdoc_corpus/<TICKER>/<YEAR>.json
    {company, year, n_pages, pages:[{page, text, tables:[{header, unit_scale, rows:[{label, inherited, cells:[{col, raw, num}]}]}]}]}
 用法：python build_finlongdoc_corpus.py [--limit N] [--out DIR]
 """
 import argparse, json, re, time, zipfile
 from pathlib import Path
+import fdl_paths as P
 
-ZIP = Path(r"D:/RAG/reports.zip")
-OUT = Path(r"D:/RAG/finlongdoc_corpus")
+ZIP = P.REPORTS_ZIP
+OUT = P.CORPUS
 
 SEP = re.compile(r"^\|[\s\-|:]+\|?$")
 PAGE = re.compile(r"^# Page\s*(\d+)\s*$", re.M)

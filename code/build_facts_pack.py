@@ -5,11 +5,12 @@
 """
 import json
 from pathlib import Path
+import fdl_paths as P
 
-CORPUS = Path(r"D:/RAG/finlongdoc_corpus")
-CAND = Path(r"D:/RAG/table_qa/lora/cands_A15.jsonl")
-QA = Path(r"D:/RAG/finlongdoc_qa.jsonl")
-OUT = Path(r"D:/RAG/table_qa/lora/pack_reports.jsonl")
+CORPUS = P.CORPUS
+CAND = P.LORA_DIR / "cands_A15.jsonl"
+QA = P.QA
+OUT = P.LORA_DIR / "pack_reports.jsonl"
 
 qa = {q["id"]: q for q in (json.loads(l) for l in open(QA, encoding="utf-8"))}
 cands = [json.loads(l) for l in open(CAND, encoding="utf-8")]

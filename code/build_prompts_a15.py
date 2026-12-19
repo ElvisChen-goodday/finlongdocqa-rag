@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """A15 的 5 页 prompt（与 rerank_and_gen 完全同格式，不含邻页块）→ 供 API 对照"""
 import json
+import fdl_paths as P
 
-CAND = r"D:/RAG/table_qa/lora/cands_A15.jsonl"
-OUT5 = r"D:/RAG/table_qa/out_A15.jsonl"
-OUT = r"D:/RAG/table_qa/lora/prompts_a15.jsonl"
+CAND = str(P.LORA_DIR / "cands_A15.jsonl")
+OUT5 = str(P.RESULTS_DIR / "out_A15.jsonl")
+OUT = str(P.LORA_DIR / "prompts_a15.jsonl")
 MAXC = 30000
 SYS = ("You are a financial analyst. You are given pages from a company's annual report (10-K) in "
        "markdown. Answer the question with a single numeric answer. If the question asks for a "

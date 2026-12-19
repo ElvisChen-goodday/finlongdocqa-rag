@@ -22,11 +22,12 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import requests
+import fdl_paths as P
 
-BASE = os.environ.get("Q4_BASE", "http://192.168.1.48:8001/v1")
+BASE = os.environ.get("Q4_BASE", "http://localhost:8001/v1")
 MODEL = os.environ.get("Q4_MODEL", "Qwen4-35B-A3B-NVFP4")
 KEY = os.environ["Q4_KEY"]
-CORPUS = Path(r"D:/RAG/finlongdoc_corpus")
+CORPUS = P.CORPUS
 
 SYS = ("You are a financial analyst working ONLY from the given report pages. "
        "Locate the exact table cells needed to answer the question, then give the formula.\n"
@@ -368,7 +369,7 @@ def main():
 
 
 def am_path():
-    return r"D:/RAG/finlongdoc_qa.jsonl"
+    return str(P.QA)
 
 
 if __name__ == "__main__":

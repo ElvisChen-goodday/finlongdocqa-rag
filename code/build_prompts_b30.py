@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """B 臂：双路并集前 30 页 prompt（与 A 臂同 SYS/SHOT 格式）"""
 import json
+import fdl_paths as P
 
-CAND = r"D:/RAG/table_qa/lora/cands_two_path.jsonl"
-OUT = r"D:/RAG/table_qa/lora/prompts_b30.jsonl"
+CAND = str(P.LORA_DIR / "cands_two_path.jsonl")
+OUT = str(P.LORA_DIR / "prompts_b30.jsonl")
 KEEP = 30
 MAXC = 220000
 SYS = ("You are a financial analyst. You are given pages from a company's annual report (10-K) in "

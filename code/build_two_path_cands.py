@@ -8,10 +8,11 @@ os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 from pathlib import Path
 import numpy as np
 import torch
+import fdl_paths as P
 
-CORPUS = Path(r"D:/RAG/finlongdoc_corpus")
-IDX = Path(r"D:/RAG/finlongdoc_index")
-OUT = Path(r"D:/RAG/table_qa/lora")
+CORPUS = P.CORPUS
+IDX = P.INDEX
+OUT = P.LORA_DIR
 TOPK = 30
 TRE = re.compile(r"[a-z0-9]+")
 STOP = set("the a an of and or in on for to by with from as at is are were was be been which what "
@@ -65,7 +66,7 @@ def main():
         ids = [json.loads(l)["id"] for l in open(ids_file, encoding="utf-8") if l.strip()]
     else:
         ids = json.load(open(ids_file, encoding="utf-8"))["ids"]
-    byid = {q["id"]: q for q in (json.loads(l) for l in open(r"D:/RAG/finlongdoc_qa.jsonl", encoding="utf-8"))}
+    byid = {q["id"]: q for q in (json.loads(l) for l in open(P.QA, encoding="utf-8"))}
     qs = [byid[i] for i in ids if i in byid]
 
     meta = [json.loads(l) for l in open(IDX / "meta.jsonl", encoding="utf-8")]

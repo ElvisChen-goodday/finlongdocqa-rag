@@ -138,6 +138,20 @@ python code/q4_eval.py prompts_a15.jsonl out_q4_5p300.jsonl
 python code/q4_judge3.py --limit 300 --out out_judge3.jsonl
 ```
 
+Path defaults are relative to the current working directory (see `code/fdl_paths.py`) and can be
+overridden with environment variables:
+
+| variable | default | meaning |
+|---|---|---|
+| `FDL_CORPUS` | `finlongdoc_corpus` | per-report page-store JSONs |
+| `FDL_INDEX` | `finlongdoc_index` | BGE-M3 page vectors + meta |
+| `FDL_QA` | `finlongdoc_qa.jsonl` | benchmark QA file |
+| `FDL_REPORTS_ZIP` | `reports.zip` | original benchmark markdown archive |
+| `FDL_LORA_DIR` | `lora` | candidate pools / prompt files (not shipped) |
+| `FDL_RESULTS_DIR` | `results` | run outputs |
+| `RERANK_MODEL` | `code/models/qwen3_reranker_unified` | local cross-encoder |
+| `Q4_BASE` / `Q4_MODEL` / `Q4_KEY` | `http://localhost:8001/v1` / `Qwen4-35B-A3B-NVFP4` / (required) | OpenAI-compatible generator endpoint |
+
 Artifact chain (each file is produced by exactly one command above):
 
 | artifact | producer | shipped |

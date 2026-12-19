@@ -13,8 +13,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import requests
+import fdl_paths as P
 
-BASE = os.environ.get("Q4_BASE", "http://192.168.1.48:8001/v1")
+BASE = os.environ.get("Q4_BASE", "http://localhost:8001/v1")
 MODEL = os.environ.get("Q4_MODEL", "Qwen4-35B-A3B-NVFP4")
 KEY = os.environ["Q4_KEY"]
 NUM = re.compile(r"-?[\d,]+(?:\.\d+)?")
