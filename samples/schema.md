@@ -46,8 +46,13 @@ between arms come from the model, not from re-retrieval.
 
 ```json
 {"id": "<str>", "gold": <float>, "pred": <float|null>, "reply": "<raw model text>",
- "pages": [<int> ×5], "em2": <bool>, "em_paper": <bool>, "tol": <bool>}
+ "pages": [<int> ×5], "em2": <bool>, "em_paper": <bool>, "tol_paper": <bool>}
 ```
+
+Standalone result files (`out_all97.jsonl`, `out_q4_*`, `out_ds_flash_*`) share the shape
+`id/gold/type/pred/em2/em_paper/tol_or_tol_paper/reply[/pages/usage]`. `q4_eval.py` writes
+`tol`, `deepseek_eval.py` writes `tol_paper`; `em_three_ways.py` recomputes from
+`gold/pred/reply` (strict EM / F1 need `reply`).
 
 ## `out_judge_full_strict.jsonl` — the reported two-state-judge run
 
@@ -76,9 +81,16 @@ from the JSONL; if the two disagree, the JSONL wins.
 ```json
 {"n": <int>, "rounds_cap": <int>, "safe_final": <bool>,
  "verdicts": {"NONE": <int>, "MISSING": <int>},
- "fixed": <int>, "broken": <int>, "calls": <int>, "minutes": <float>,
+ "fixed": <int>, "broken": <int>,
+ "calls_measured": <int|null>, "calls_estimate": <int>,
+ "minutes_measured": <float|null>, "minutes_estimate": <float|null>, "cost_note": "<str>",
  "baseline": {"em2": <pct>, "em_legacy": <pct>, "tol": <pct>, "strict_em": <pct>},
  "judge":     {"em2": <pct>, "em_legacy": <pct>, "tol": <pct>, "strict_em": <pct>, "f1": <pct>},
  "delta":     {"em2": <pp>,  "em_legacy": <pp>,  "tol": <pp>,  "strict_em": <pp>},
  "out": "<path>"}
 ```
+
+`calls_measured` / `minutes_measured` cover only the current process (0 / 0.0 after a fully
+resumed run, as in the shipped sidecar where they are `null`); `calls_estimate` is
+reconstructed from the per-question trace. `out_loopB_*.jsonl` do not persist `reply`, so only
+EM2 / EM* / Tol are recomputable for those files (`strict EM` / `F1` print as `n/a`).
