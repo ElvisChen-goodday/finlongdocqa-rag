@@ -7,8 +7,8 @@ answer is provably incomplete.
 Evaluated on [FinLongDocQA](https://github.com/AI-Application-and-Integration-Lab/FinLongDocQA)
 — 1,462 questions from 97 company-level held-out reports.
 
-**Headline:** single-round **Tol 47.67 → 50.48** (+2.8pp), strict EM **38.17 → 40.29**
-(+2.1pp) on 1,462 questions, with **42 fixed / 0 broken** answers.
+**Headline:** baseline single-pass (5 pages) → **two-state judge** (average 1.36 rounds, cap 3):
+**Tol 47.67 → 50.48** (+2.8pp), strict EM **38.17 → 40.29** (+2.1pp) on 1,462 questions, with **42 fixed / 0 broken** answers.
 
 ---
 
@@ -38,6 +38,10 @@ Gemini-3-Flash single-round 33.03 EM / 41.93 Tol; FinLongDocAgent 41.34 EM / 43.
 | DeepSeek-flash, 5 / 30 pages | 49.00 / 55.00 | – |
 | Qwen4 5 pages + two-state judge | 54.67 | 50.33 |
 | 3-arm vote (Q4-5p, Q4-30p, DS-30p) | **57.67** | – |
+
+Vote tie rule: majority over the three predicted values; for the 49/300 questions where all three
+predictions differ, the tie is broken by the first arm (Q4-5p). Discarding ties instead gives
+55.00 EM*.
 
 Retrieval on the same 300: page-level `Recall@5 = 65.83%`, all gold pages inside top-5 =
 44.0%, candidate pool (20 pages/question) page recall = 84.22%.
@@ -69,7 +73,7 @@ pages in 14/34 triggered questions (net −2.0pp); keeping them and re-ranking t
 removes that failure mode entirely.
 
 Judge stats on 1,462 questions: `NONE 1,217 | MISSING 245`, 42 fixed, 0 broken,
-3,988 model calls, 146 minutes.
+3,988 model calls, 146 minutes (estimated / recorded wall clock — see Cost and headroom for provenance).
 
 ![architecture](diagrams/architecture.png)
 
@@ -105,12 +109,12 @@ python code/selftest.py                     # 29 assertions on normalization / E
 export RERANK_MODEL=/path/to/qwen3_reranker_unified    # local cross-encoder
 export Q4_BASE=http://<host>:8001/v1 Q4_KEY=... Q4_MODEL=Qwen4-35B-A3B-NVFP4
 
-# 1) data — the benchmark's PDFs + QA jsonl
+# 1) data — the benchmark's reports.zip (page-delimited markdown, "# Page N") + QA jsonl
 #    https://github.com/AI-Application-and-Integration-Lab/FinLongDocQA
-#    -> finlongdoc_corpus/<COMPANY>/<YEAR>.json  and  finlongdoc_qa.jsonl
+#    the corpus is not PDF: reports.zip -> <COMPANY>/<YEAR>.md -> finlongdoc_corpus/<COMPANY>/<YEAR>.json
 
 # 2) corpus + page index
-python code/build_finlongdoc_corpus.py      # PDFs -> page-level markdown (tables kept)
+python code/build_finlongdoc_corpus.py      # reports.zip (markdown pages) -> per-report JSON (tables kept)
 python code/build_bge_index.py              # BGE-M3 page vectors
 
 # 3) candidate pool: 20 pages/question (table path + text path, deduped)
@@ -126,7 +130,7 @@ python code/q4_judge_full.py --limit 1462 --rounds 3 --safe-final \
 
 # 6) metrics — recomputed from the jsonl, no literals anywhere in the scripts
 python code/em_three_ways.py out_judge_full_strict.jsonl
-python code/analyze_ceiling.py out_judge_full_strict.jsonl lora/cands_all97.jsonl
+python code/analyze_ceiling.py out_judge_full_strict.jsonl lora/cands_all97.jsonl   # needs rebuilt cands_all97 (154 MB, not shipped)
 
 # 7) the 300-question design study (A15 15+15 pool)
 python code/build_prompts_a15.py            # -> prompts_a15.jsonl
@@ -221,9 +225,9 @@ on the candidate answer (see negative results).
 * 97 of 489 companies (company-level held-out); 1,462 of 7,527 questions. There is no official
   train/test split in the benchmark, so these numbers are **not** a claim of SOTA on the full set.
 * 47.0% of tables have no separable year columns (merged headers) → column-level verification is
-  impossible for half the corpus.
+  impossible for half the corpus (local diagnostic; evidence not shipped).
 * 49.5% of gold operands do not appear in any structured table row (prose only), so cell-level
-  checks cannot cover them.
+  checks cannot cover them (local diagnostic; evidence not shipped).
 * The judge never sees the pages: it detects *missing components*, not wrong numbers. Measured
   on the 181 triggered-but-unfixed questions, **88.4%** are cases where the gold value is absent
   from the entire candidate pool — invisible to a component-level judge.
@@ -232,7 +236,7 @@ on the candidate answer (see negative results).
 ## Contents
 
 ```
-code/       pipeline, judges, metrics, diagnostics (39 files, selftest included)
+code/       pipeline, judges, metrics, diagnostics (37 Python modules + run_all97.sh; selftest included)
 results/    the JSONL runs quoted above
 diagrams/   architecture (HTML + PNG)
 samples/    artifact schemas — no benchmark data is redistributed
