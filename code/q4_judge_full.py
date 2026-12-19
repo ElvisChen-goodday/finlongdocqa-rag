@@ -253,8 +253,11 @@ def main():
     meta = {
         "n": n, "rounds_cap": args.rounds, "safe_final": args.safe_final,
         "verdicts": verdicts, "fixed": fixed, "broken": broken,
-        "calls": llm.calls, "calls_estimate": calls_est,
-        "minutes": round((time.time() - t0) / 60, 2),
+        "calls_measured": llm.calls, "calls_estimate": calls_est,
+        "minutes_measured": round((time.time() - t0) / 60, 2),
+        "minutes_estimate": None,
+        "cost_note": "measured counters cover the current process only (0 after a fully resumed run); "
+                     "calls_estimate is reconstructed from the per-question trace",
         "baseline": {"em2": 100 * base_em2 / n, "em_legacy": 100 * agg("base_em") / n,
                      "tol": 100 * agg("base_tol") / n, "strict_em": 100 * agg("base_strict") / n},
         "judge": {"em2": 100 * judge_em2 / n, "em_legacy": 100 * agg("em_paper") / n,

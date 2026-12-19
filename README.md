@@ -172,11 +172,16 @@ em_three_ways.py / analyze_*.py   → read a result JSONL, print metrics
 
 | per full run | value |
 |---|---|
-| model calls | 3,988 for 1,462 questions (2.73 per question) |
-| judge-side calls | 2,526 (63% of all calls) |
-| calls per net-fixed answer | 60 |
-| wall clock | 146 min → 6.0 s/question, 100 min per 1,000 questions |
+| model calls | 3,988 for 1,462 questions (2.73 per question) — **estimated**; see cost provenance below |
+| judge-side calls | 2,526 (63% of all calls) — estimated |
+| calls per net-fixed answer | 60 — estimated |
+| wall clock | 146 min → 6.0 s/question, 100 min per 1,000 questions — recorded wall clock |
 | average rounds | 1.36 (83% of questions stop after exactly one round) |
+
+Cost provenance: in the shipped sidecar `calls_measured` / `minutes_measured` are `null` because the
+JSONL was assembled across resumed runs and `q4_judge_full.py` only counts the current process.
+`calls_estimate` (3,988) is reconstructed as `1 + len(trace) + MISSING non-final rounds` per
+question; `minutes_estimate` (146) is the recorded wall clock of the full run.
 
 Where the remaining headroom is — of the 245 triggered questions:
 

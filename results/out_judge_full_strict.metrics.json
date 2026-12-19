@@ -8,9 +8,7 @@
   },
   "fixed": 42,
   "broken": 0,
-  "calls": 0,
   "calls_estimate": 3988,
-  "minutes": 0.0,
   "baseline": {
     "em2": 49.11080711354309,
     "em_legacy": 50.341997264021884,
@@ -30,5 +28,9 @@
     "tol": 2.80437756497948,
     "strict_em": 2.1203830369357046
   },
-  "out": "out_judge_v3.jsonl"
+  "out": "out_judge_full_strict.jsonl",
+  "calls_measured": null,
+  "minutes_measured": null,
+  "minutes_estimate": 146.0,
+  "cost_note": "calls_measured/minutes_measured are null because the shipped JSONL was assembled across resumed runs and the script only counts the current process; calls_estimate (3988) is reconstructed from the per-question trace; minutes_estimate (146) is the recorded wall clock of the full run."
 }
