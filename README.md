@@ -152,6 +152,17 @@ overridden with environment variables:
 | `RERANK_MODEL` | `code/models/qwen3_reranker_unified` | local cross-encoder |
 | `Q4_BASE` / `Q4_MODEL` / `Q4_KEY` | `http://localhost:8001/v1` / `Qwen4-35B-A3B-NVFP4` / (required) | OpenAI-compatible generator endpoint |
 
+## Verify
+
+Offline, no data / GPU / API key needed:
+
+```bash
+python code/selftest.py        # 29 metric assertions
+python verify_results.py       # 72 checks: main 1,462 table + sidecar provenance + 300-subset + 3-arm vote + README anchors
+```
+
+CI runs both on every push (`.github/workflows/verify.yml`).
+
 Artifact chain (each file is produced by exactly one command above):
 
 | artifact | producer | shipped |
