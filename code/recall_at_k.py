@@ -1,6 +1,6 @@
 import json
 
-qa = {q["id"]: q for q in (json.loads(l) for l in open(r"D:/RAG/finlongdoc_qa.jsonl", encoding="utf-8") if l.strip())}
+qa = {q["id"]: q for q in (json.loads(l) for l in open(P.QA, encoding="utf-8") if l.strip())}
 
 
 def stats(path, k):
@@ -30,6 +30,7 @@ stats("out_q4_30p300.jsonl", "30页")
 # 候选池（双路并集）的召回，作为上限参考
 line = open("lora/cands_A15.jsonl", encoding="utf-8").readline()
 import statistics
+import fdl_paths as P
 recs = []
 for line in open("lora/cands_A15.jsonl", encoding="utf-8"):
     r = json.loads(line)

@@ -1,8 +1,9 @@
 import json
 from collections import Counter
+import fdl_paths as P
 
 rs = [json.loads(l) for l in open("out_judge_full.jsonl", encoding="utf-8")]
-qa = {q["id"]: q for q in (json.loads(l) for l in open(r"D:/RAG/finlongdoc_qa.jsonl", encoding="utf-8") if l.strip())}
+qa = {q["id"]: q for q in (json.loads(l) for l in open(P.QA, encoding="utf-8") if l.strip())}
 n = len(rs)
 
 br = Counter()

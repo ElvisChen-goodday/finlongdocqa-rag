@@ -1,6 +1,7 @@
 import json
+import fdl_paths as P
 
-qa = {q["id"]: q for q in (json.loads(l) for l in open(r"D:/RAG/finlongdoc_qa.jsonl", encoding="utf-8") if l.strip())}
+qa = {q["id"]: q for q in (json.loads(l) for l in open(P.QA, encoding="utf-8") if l.strip())}
 rs = [json.loads(l) for l in open("out_loopB_merge.jsonl", encoding="utf-8")]
 solver = {json.loads(l)["id"]: json.loads(l) for l in open("out_q4_5p300.jsonl", encoding="utf-8")}
 

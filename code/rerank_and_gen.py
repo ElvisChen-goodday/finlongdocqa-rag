@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """远端：用新 reranker 重排粗排候选 → top-5 → 生成（可选 LoRA adapter）
-用法：python3 rerank_and_gen.py cands_test30.jsonl /workspace/rr_fl /workspace/lora_fl out_rr_lora.jsonl
+用法：python3 rerank_and_gen.py cands_test30.jsonl models/rr_fl models/lora_fl results/out_rr_lora.jsonl
 """
 import json, os, re, sys, time
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
+import fdl_paths as P
 
-BASE = os.environ.get("MODEL_DIR", "/workspace/models/Qwen3-4B-Instruct-2507")
-CAND = sys.argv[1] if len(sys.argv) > 1 else "/workspace/fl/cands_test30.jsonl"
-RR = sys.argv[2] if len(sys.argv) > 2 else "/workspace/rr_fl"
+BASE = os.environ.get("MODEL_DIR", "models/Qwen3-4B-Instruct-2507")
+CAND = sys.argv[1] if len(sys.argv) > 1 else str(P.LORA_DIR / "cands_test30.jsonl")
+RR = sys.argv[2] if len(sys.argv) > 2 else P.RERANK_MODEL
 ADAPTER = sys.argv[3] if len(sys.argv) > 3 else ""
-OUT = sys.argv[4] if len(sys.argv) > 4 else "/workspace/fl/out_rr.jsonl"
+OUT = sys.argv[4] if len(sys.argv) > 4 else str(P.RESULTS_DIR / "out_rr.jsonl")
 KEEP = int(os.environ.get("KEEP", "5"))
 BATCH = int(os.environ.get("BATCH", "4"))
 MAXC = int(os.environ.get("MAXC", "30000"))

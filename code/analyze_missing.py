@@ -3,6 +3,7 @@
 import json
 import re
 from pathlib import Path
+import fdl_paths as P
 
 TOK = re.compile(r"[a-z][a-z0-9\-]+")
 
@@ -11,7 +12,7 @@ def toks(s):
     return set(TOK.findall((s or "").lower()))
 
 
-qa = {q["id"]: q for q in (json.loads(l) for l in open(r"D:/RAG/finlongdoc_qa.jsonl", encoding="utf-8") if l.strip())}
+qa = {q["id"]: q for q in (json.loads(l) for l in open(P.QA, encoding="utf-8") if l.strip())}
 rs = [json.loads(l) for l in open("out_loopB_rule.jsonl", encoding="utf-8")]
 trig = [r for r in rs if r["rounds"] > 1]
 
@@ -40,7 +41,7 @@ for r in trig:
         continue
     key = (q["company"], str(q["year"]))
     if key not in cache:
-        p = Path(r"D:/RAG/finlongdoc_corpus") / q["company"] / f"{q['year']}.json"
+        p = P.CORPUS / q["company"] / f"{q['year']}.json"
         cache[key] = json.load(open(p, encoding="utf-8")) if p.exists() else None
     d = cache[key]
     if not d:

@@ -23,6 +23,7 @@ from typing import Any, Dict, List, Optional, Tuple
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
 import agent_multiround as am
+import fdl_paths as P
 
 
 # ─────────────────────────── 打包语料 ───────────────────────────
@@ -159,18 +160,18 @@ class LocalLLM:
 # ─────────────────────────── 主流程 ───────────────────────────
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cands", default="/workspace/fl/cands_A15.jsonl")
-    ap.add_argument("--qa", default="/workspace/fl/qa_test.jsonl")
-    ap.add_argument("--pack", default="/workspace/fl/pack_reports.jsonl")
-    ap.add_argument("--model-dir", default="/workspace/models/Qwen3-4B-Instruct-2507")
-    ap.add_argument("--adapter", default="/workspace/lora_fl")
-    ap.add_argument("--rr", default="/workspace/rr_fl")
+    ap.add_argument("--cands", default=str(P.LORA_DIR / "cands_A15.jsonl"))
+    ap.add_argument("--qa", default=str(P.QA))
+    ap.add_argument("--pack", default=str(P.LORA_DIR / "pack_reports.jsonl"))
+    ap.add_argument("--model-dir", default=os.environ.get("GEN_BASE", "models/Qwen3-4B-Instruct-2507"))
+    ap.add_argument("--adapter", default=os.environ.get("ADAPTER_DIR", "models/lora_fl"))
+    ap.add_argument("--rr", default=P.RERANK_MODEL)
     ap.add_argument("--limit", type=int, default=300)
     ap.add_argument("--rounds", type=int, default=1)
     ap.add_argument("--topk", type=int, default=5)
     ap.add_argument("--cum-cap", type=int, default=8)
     ap.add_argument("--workers", type=int, default=4)
-    ap.add_argument("--out", default="/workspace/fl/out_agent.jsonl")
+    ap.add_argument("--out", default=str(P.RESULTS_DIR / "out_agent.jsonl"))
     ap.add_argument("--no-expand", action="store_true", help="关掉 Expansion（query=原问题）")
     ap.add_argument("--no-cite", action="store_true", help="关掉 CITE 契约与 L2（复现 27.00 的 prompt）")
     ap.add_argument("--max-new", type=int, default=512)

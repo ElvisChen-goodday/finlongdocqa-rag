@@ -1,7 +1,8 @@
 """验证：金标页不在 top-5 的题，L1 能不能查出来？换页后能不能找到金标页？"""
 import json
+import fdl_paths as P
 
-qa = {q["id"]: q for q in (json.loads(l) for l in open(r"D:/RAG/finlongdoc_qa.jsonl", encoding="utf-8") if l.strip())}
+qa = {q["id"]: q for q in (json.loads(l) for l in open(P.QA, encoding="utf-8") if l.strip())}
 rs = [json.loads(l) for l in open("out_loopB_merge.jsonl", encoding="utf-8")]
 
 grp = {"gold_all_in": [], "gold_partial": [], "gold_none": []}

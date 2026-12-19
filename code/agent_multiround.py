@@ -35,14 +35,15 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional, Tuple
 
 import requests
+import fdl_paths as P
 
 # ─────────────────────────── 路径与全局常量 ───────────────────────────
-HOME = Path(os.environ.get("A15_HOME", r"D:/RAG"))
-CORPUS = Path(os.environ.get("A15_CORPUS", str(HOME / "finlongdoc_corpus")))
-INDEX = Path(os.environ.get("A15_INDEX", str(HOME / "finlongdoc_index")))
-QA_PATH = Path(os.environ.get("A15_QA", str(HOME / "finlongdoc_qa.jsonl")))
-IDS_PATH = Path(os.environ.get("A15_IDS", str(HOME / "table_qa/lora/test_ids.json")))
-CE_PATH = Path(os.environ.get("A15_CE", str(HOME / "table_qa/models/rr_fl")))
+HOME = Path(os.environ.get("A15_HOME", "."))
+CORPUS = Path(os.environ.get("A15_CORPUS", str(P.CORPUS)))
+INDEX = Path(os.environ.get("A15_INDEX", str(P.INDEX)))
+QA_PATH = Path(os.environ.get("A15_QA", str(P.QA)))
+IDS_PATH = Path(os.environ.get("A15_IDS", str(P.LORA_DIR / "test_ids.json")))
+CE_PATH = Path(os.environ.get("A15_CE", P.RERANK_MODEL))
 
 DS_URL = "https://api.deepseek.com/chat/completions"
 DS_KEY = os.environ.get("DEEPSEEK_API_KEY", "")

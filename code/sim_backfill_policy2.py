@@ -6,14 +6,15 @@ sys.path.insert(0, ".")
 import agent_multiround as am
 import agent_local as al
 from q4_agent_a15 import Q4LLM
+import fdl_paths as P
 
-qa = {q["id"]: q for q in (json.loads(l) for l in open(r"D:/RAG/finlongdoc_qa.jsonl", encoding="utf-8") if l.strip())}
+qa = {q["id"]: q for q in (json.loads(l) for l in open(P.QA, encoding="utf-8") if l.strip())}
 cands = {}
 for line in open("lora/cands_A15.jsonl", encoding="utf-8"):
     r = json.loads(line)
     cands[r["id"]] = r["cand"]
-corpus = al.PackCorpus(r"D:/RAG/table_qa/lora/pack_reports.jsonl")
-ce = al.CERetriever(r"D:/RAG/table_qa/models/qwen3_reranker_unified")
+corpus = al.PackCorpus(str(P.LORA_DIR / "pack_reports.jsonl"))
+ce = al.CERetriever(P.RERANK_MODEL)
 llm = Q4LLM()
 exp = am.ExpansionAgent(llm)
 
