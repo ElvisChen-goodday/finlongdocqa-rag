@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""全量 1,462：Qwen4 单轮（基线）+ 三态判官（NONE 放行 / MISSING→合并重排）。
+"""全量 1,462：Qwen4 单轮（基线）+ 两态判官（NONE 放行 / MISSING→并集重检，≤3 轮）。
 
 - 第 1 轮 = 单轮基线（同 prompt、同 5 页），所以基线分数在脚本内一并算出
 - 可续跑：输出文件已存在的 id 会跳过
@@ -154,7 +154,7 @@ def main():
         s = am.score(pred, float(q["answer"]))
         st[0] += s["em2"]; st[1] += s["em_paper"]; st[2] += s["tol"]
         ans51 = out
-        # ── 三态判官循环 ──
+        # ── 两态判官循环 ──
         cur_pages, cur_pred = list(pages), pred
         trace = []
         for rnd in range(1, args.rounds + 1):
@@ -232,7 +232,7 @@ def main():
     print(f"\n===== 全量 {n} 题 =====")
     print(f"基线      EM2 {100*base_em2/n:.2f}%  EM(论) {100*agg('base_em')/n:.2f}%"
           f"  Tol {100*agg('base_tol')/n:.2f}%  strict {100*agg('base_strict')/n:.2f}%")
-    print(f"三态判官  EM2 {100*judge_em2/n:.2f}%  EM(论) {100*agg('em_paper')/n:.2f}%"
+    print(f"两态判官  EM2 {100*judge_em2/n:.2f}%  EM(论) {100*agg('em_paper')/n:.2f}%"
           f"  Tol {100*agg('tol')/n:.2f}%  strict {100*agg('strict_em')/n:.2f}%"
           f"  F1 {100*sum(r['f1'] for r in rows_all)/n:.2f}%")
     print(f"Δ EM2 {100*(judge_em2-base_em2)/n:+.2f}pp"

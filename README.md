@@ -36,8 +36,13 @@ Gemini-3-Flash single-round 33.03 EM / 41.93 Tol; FinLongDocAgent 41.34 EM / 43.
 | Qwen4, 5 pages | 51.67 | 47.00 |
 | Qwen4, 30 pages | 54.33 | 50.67 |
 | DeepSeek-flash, 5 / 30 pages | 49.00 / 55.00 | – |
-| Qwen4 5 pages + two-state judge | 54.67 | 50.33 |
 | 3-arm vote (Q4-5p, Q4-30p, DS-30p) | **57.67** | – |
+
+This 300-question A15 table is a design-study artifact only. The earlier 300-question judge probe
+(`results/out_judge3.jsonl`: first-round verdicts NONE 234 / MISSING 57 / WORDING 9; 54.67 EM* /
+50.33 Tol) is a **historical three-state run** whose WORDING branch was removed; the authoritative
+two-state judge result is the full 1,462-question table above. No 300-question two-state artifact is
+shipped or planned (the full run supersedes it).
 
 Vote tie rule: majority over the three predicted values; for the 49/300 questions where all three
 predictions differ, the tie is broken by the first arm (Q4-5p). Discarding ties instead gives
@@ -119,7 +124,7 @@ python code/build_bge_index.py              # BGE-M3 page vectors
 
 # 3) candidate pool: 20 pages/question (table path + text path, deduped)
 python code/build_cands_all97.py            # -> lora/cands_all97.jsonl  (154 MB, not shipped)
-python code/build_facts_pack.py             # -> rows/values used by the judge
+python code/build_facts_pack.py             # -> rows/values used by legacy local-agent PackCorpus (not the final two-state judge)
 
 # 4) the 5 pages each question is answered from (frozen so every arm sees the same input)
 bash code/run_all97.sh                      # -> out_all97.jsonl
@@ -132,9 +137,11 @@ python code/q4_judge_full.py --limit 1462 --rounds 3 --safe-final \
 python code/em_three_ways.py out_judge_full_strict.jsonl
 python code/analyze_ceiling.py out_judge_full_strict.jsonl lora/cands_all97.jsonl   # needs rebuilt cands_all97 (154 MB, not shipped)
 
-# 7) the 300-question design study (A15 15+15 pool)
+# 7) the 300-question design study (historical design artifacts; not the final judge)
+#    Note: cands_A15.jsonl / out_A15.jsonl are not shipped and have no producer in this repo.
 python code/build_prompts_a15.py            # -> prompts_a15.jsonl
 python code/q4_eval.py prompts_a15.jsonl out_q4_5p300.jsonl
+# historical three-state artifact only; current q4_judge3.py is two-state and cannot reproduce out_judge3.jsonl
 python code/q4_judge3.py --limit 300 --out out_judge3.jsonl
 ```
 
@@ -158,7 +165,7 @@ Offline, no data / GPU / API key needed:
 
 ```bash
 python code/selftest.py        # 29 metric assertions
-python verify_results.py       # 72 checks: main 1,462 table + sidecar provenance + 300-subset + 3-arm vote + README anchors
+python verify_results.py       # 75 checks: main 1,462 table + sidecar provenance + 300-subset (incl. historical three-state verdicts) + 3-arm vote + README anchors
 ```
 
 CI runs both on every push (`.github/workflows/verify.yml`).
@@ -172,7 +179,7 @@ Artifact chain (each file is produced by exactly one command above):
 | `prompts_a15.jsonl` | `build_prompts_a15.py` | no |
 | `out_all97.jsonl` | `run_all97.sh` (4B + LoRA) | yes |
 | `out_q4_5p300.jsonl`, `out_q4_30p300.jsonl` | `q4_eval.py` | yes |
-| `out_judge3.jsonl` | `q4_judge3.py` | yes |
+| `out_judge3.jsonl` | historical 300-question three-state run (WORDING 9/300; superseded by `out_judge_full_strict.jsonl`) | yes |
 | `out_judge_full_strict.jsonl` + `.metrics.json` | `q4_judge_full.py` | yes |
 | `out_ds_flash_{5p,30p}.jsonl` | `deepseek_eval.py` | yes |
 
@@ -261,7 +268,7 @@ on the candidate answer (see negative results).
 ## Contents
 
 ```
-code/       pipeline, judges, metrics, diagnostics (37 Python modules + run_all97.sh; selftest included)
+code/       pipeline, judges, metrics, diagnostics (38 Python modules + run_all97.sh; selftest included)
 results/    the JSONL runs quoted above
 diagrams/   architecture (HTML + PNG)
 samples/    artifact schemas — no benchmark data is redistributed

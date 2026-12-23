@@ -73,6 +73,12 @@ answer string** (everything after the last `ANSWER:`), which is what strict EM c
  ]}
 ```
 
+## `out_judge3.jsonl` — historical 300-question three-state artifact
+
+Retained for provenance only. Its first-round verdicts include the removed `WORDING` branch
+(`NONE 234 / MISSING 57 / WORDING 9`). The current script `q4_judge3.py` and the final system are
+two-state (`NONE / MISSING`); the authoritative two-state run is `out_judge_full_strict.jsonl`.
+
 ## `out_judge_full_strict.metrics.json` — machine-written summary
 
 Written by the run itself (never by hand). `em_three_ways.py` recomputes the same numbers

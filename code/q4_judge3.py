@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""三态答案判官（Qwen4）：缺组件→换页重检索；用词不一致→只给提示不换页；NONE→停。
+"""两态答案判官（Qwen4）：NONE 放行 / MISSING → 并集重检（≤3 轮）。
 
-第 1 轮复用基线答案（与 out_q4_5p300 逐字一致），只有被判非 NONE 才动作。
+历史命名说明：文件名 q4_judge3.py 与 results/out_judge3.jsonl 来自早期三态版本
+（当时还有 WORDING 支路）；当前 JUDGE_SYS / ask_judge 只返回 NONE / MISSING，
+WORDING 已删除。第 1 轮复用基线答案（与 out_q4_5p300 逐字一致），只有被判
+MISSING 才动作。
 用法：Q4_KEY=... python q4_judge3.py --limit 300
 """
 import argparse
@@ -143,9 +146,9 @@ def main():
     n = len(ids)
     b_em = sum(1 for i in ids if solver[i]["em_paper"])
     b_tol = sum(1 for i in ids if solver[i]["tol"])
-    print(f"\n===== 三态判官（Qwen4）{n} 题 =====")
+    print(f"\n===== 两态判官（Qwen4）{n} 题 =====")
     print(f"基线      EM {100*b_em/n:.2f}%  Tol {100*b_tol/n:.2f}%")
-    print(f"三态架构  EM {100*st[1]/n:.2f}%  Tol {100*st[2]/n:.2f}%"
+    print(f"两态判官  EM {100*st[1]/n:.2f}%  Tol {100*st[2]/n:.2f}%"
           f"｜Δ EM {100*(st[1]-b_em)/n:+.2f}pp  Δ Tol {100*(st[2]-b_tol)/n:+.2f}pp")
     print(f"第1轮判官分布: NONE {cnt['NONE']}｜MISSING {cnt['MISSING']}")
     print(f"严格口径（论文 §A.3）：基线 EM {100*st_s[2]/n:.2f}% → 判官 {100*st_s[0]/n:.2f}%"

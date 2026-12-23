@@ -125,6 +125,15 @@ def main():
         ok(abs(st["em_star"] - e_star) < 0.005, f"{fname}: em* {st['em_star']}")
         ok(abs(st["tol"] - e_tol) < 0.005, f"{fname}: tol {st['tol']}")
 
+    # out_judge3.jsonl is the retained historical 300-question three-state run (WORDING 9/300);
+    # the final two-state run is out_judge_full_strict.jsonl and README must not conflate them.
+    j3 = load("out_judge3.jsonl")
+    j3v = Counter((r.get("trace") or [{}])[0].get("verdict") for r in j3)
+    ok(dict(j3v) == {"NONE": 234, "MISSING": 57, "WORDING": 9}, f"out_judge3 verdicts {dict(j3v)}")
+    ok("Qwen4 5 pages + two-state judge" not in README, "README still labels 300 judge row as two-state")
+    ok("historical three-state run" in README and
+       "No 300-question two-state artifact" in README, "README missing historical three-state caveat")
+
     # 3-arm vote (Q4-5p, Q4-30p, DS-30p): majority, all-distinct ties -> first arm
     arms = [load("out_q4_5p300.jsonl"), load("out_q4_30p300.jsonl"), load("out_ds_flash_30p.jsonl")]
     A = {r["id"]: r for r in arms[0]}
