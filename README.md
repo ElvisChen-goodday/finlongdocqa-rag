@@ -125,6 +125,7 @@ python code/build_finlongdoc_corpus.py      # reports.zip (markdown pages) -> pe
 python code/build_bge_index.py              # BGE-M3 page vectors
 
 # 3) candidate pool: 20 pages/question (table path + text path, deduped)
+python code/make_test_ids.py               # -> lora/test_ids.json (300 design ids + 97 test companies)
 python code/build_cands_all97.py            # -> lora/cands_all97.jsonl  (154 MB, not shipped)
 python code/build_facts_pack.py             # -> rows/values used by legacy local-agent PackCorpus (not the final two-state judge)
 
@@ -139,8 +140,10 @@ python code/q4_judge_full.py --limit 1462 --rounds 3 --safe-final \
 python code/em_three_ways.py out_judge_full_strict.jsonl
 python code/analyze_ceiling.py out_judge_full_strict.jsonl lora/cands_all97.jsonl   # needs rebuilt cands_all97 (154 MB, not shipped)
 
-# 7) the 300-question design study (historical design artifacts; not the final judge)
-#    Note: cands_A15.jsonl / out_A15.jsonl are not shipped and have no producer in this repo.
+# 7) the 300-question design study (historical design artifacts; inputs reproducible below)
+python code/build_cands_all97.py --ids-file results/out_q4_5p300.jsonl \
+       --out lora/cands_A15.jsonl           # -> 300-question A15 15+15 pool (not shipped)
+python code/select_pages_a15.py             # -> results/out_A15.jsonl (CE top-5 pages, not shipped)
 python code/build_prompts_a15.py            # -> prompts_a15.jsonl
 python code/q4_eval.py prompts_a15.jsonl out_q4_5p300.jsonl
 # historical three-state artifact only; current q4_judge3.py is two-state and cannot reproduce out_judge3.jsonl
@@ -167,7 +170,7 @@ Offline, no data / GPU / API key needed:
 
 ```bash
 python code/selftest.py        # 29 metric assertions
-python verify_results.py       # 80 checks: main 1,462 table + sidecar provenance + 300-subset (incl. historical three-state verdicts) + 3-arm vote + README/diagram anchors
+python verify_results.py       # 85 checks: main 1,462 table + sidecar provenance + 300-subset (incl. historical three-state verdicts) + 3-arm vote + README/diagram anchors + A15 reproduction chain
 ```
 
 CI runs both on every push (`.github/workflows/verify.yml`).
@@ -176,8 +179,10 @@ Artifact chain (each file is produced by exactly one command above):
 
 | artifact | producer | shipped |
 |---|---|---|
+| `lora/test_ids.json` | `make_test_ids.py` | no (ids only) |
 | `lora/cands_all97.jsonl` (154 MB) | `build_cands_all97.py` | no (too large) |
-| `lora/cands_A15.jsonl`, `out_A15.jsonl` | historical 300-question artifacts; not shipped, no producer in repo | no |
+| `lora/cands_A15.jsonl` | `build_cands_all97.py --ids-file results/out_q4_5p300.jsonl --out lora/cands_A15.jsonl` | no |
+| `results/out_A15.jsonl` | `select_pages_a15.py` | no |
 | `prompts_a15.jsonl` | `build_prompts_a15.py` | no |
 | `out_all97.jsonl` | `run_all97.sh` (4B + LoRA) | yes |
 | `out_q4_5p300.jsonl`, `out_q4_30p300.jsonl` | `q4_eval.py` | yes |

@@ -182,6 +182,19 @@ def main():
     ok("candidate-pool **page-level** recall = 84.22%" in README and "72.7%" in README,
        "README missing pool-recall distinction")
 
+    # ---------- 300-question design-study reproduction chain ----------
+    ok((ROOT / "code" / "make_test_ids.py").exists() and
+       (ROOT / "code" / "select_pages_a15.py").exists(),
+       "missing make_test_ids.py / select_pages_a15.py")
+    ok("--ids-file" in (ROOT / "code" / "build_cands_all97.py").read_text(encoding="utf-8"),
+       "build_cands_all97.py missing --ids-file")
+    ok("make_test_ids.py" in README and "select_pages_a15.py" in README,
+       "README missing A15 reproduction commands")
+    schema_txt = (ROOT / "samples" / "schema.md").read_text(encoding="utf-8")
+    ok("lora/test_ids.json" in schema_txt and "out_A15.jsonl" in schema_txt,
+       "schema missing test_ids / out_A15")
+    ok("no producer in repo" not in README, "README still says A15 artifacts have no producer")
+
     print(f"OK: {checks} checks passed (main 1,462 table + sidecar + 7 result files + 3-arm vote + README anchors)")
 
 

@@ -4,7 +4,8 @@ No benchmark content is redistributed in this repository (the dataset has its ow
 with the original authors). These are the **schemas** of the intermediate files, so you can
 build and check them without shipping 154 MB of report text.
 
-Every file is JSONL — one JSON object per line, UTF-8, no trailing commas.
+Every file is JSONL — one JSON object per line, UTF-8, no trailing commas — except
+`lora/test_ids.json`, which is a single JSON object.
 
 ## `finlongdoc_qa.jsonl` — the benchmark questions (you supply this)
 
@@ -13,10 +14,21 @@ Every file is JSONL — one JSON object per line, UTF-8, no trailing commas.
  "question": "<str>", "answer": <float>, "type": "table|mixed|text"}
 ```
 
+## `lora/test_ids.json` — split ids (not shipped; generated)
+
+Produced by `make_test_ids.py` from `finlongdoc_qa.jsonl` + the shipped `out_all97.jsonl` and
+`out_q4_5p300.jsonl`: `ids` is the 300 design-study question ids (in `out_q4_5p300` order), and
+`test_companies` is the sorted list of 97 held-out tickers. Only ids/tickers are stored, no report text.
+
+```json
+{"ids": ["<300 question ids>"], "test_companies": ["<97 tickers, sorted>"]}
+```
+
 ## `lora/cands_all97.jsonl` — 20-page candidate pool (154 MB, not shipped)
 
-Produced by `build_cands_all97.py`. `cand` is the page-id list in retrieval order;
-`texts` maps page-id → markdown (tables kept as markdown), truncated per page upstream.
+Produced by `build_cands_all97.py` using `test_companies` from `lora/test_ids.json`. `cand` is the
+page-id list in retrieval order; `texts` maps page-id → markdown (tables kept as markdown), truncated
+per page upstream.
 
 ```json
 {"id": "<str>", "q": "<str>", "gold": <float>, "type": "table|mixed|text",
@@ -25,12 +37,22 @@ Produced by `build_cands_all97.py`. `cand` is the page-id list in retrieval orde
  "texts": {"<page-id>": "<markdown page>", ...}}      // exactly the keys in `cand`
 ```
 
-## `lora/cands_A15.jsonl` — historical 300-question A15 pool
+## `lora/cands_A15.jsonl` — 300-question A15 pool (not shipped)
 
-Historical design-study artifact, not shipped and with no producer in this repository (the current
-A15 exporter is not part of the repo). Same schema as above, but `cand` holds the 15+15 dual-path
-union instead of the flat 20. `out_A15.jsonl` (the CE top-5 page choice consumed by
-`build_prompts_a15.py`) is likewise not shipped and has no producer here.
+Produced by `build_cands_all97.py --ids-file results/out_q4_5p300.jsonl --out lora/cands_A15.jsonl`.
+Same schema as `cands_all97.jsonl`, restricted to the 300 design-study ids; `cand` is the 15+15
+dual-path union (verified: the 300 rows equal the corresponding `cands_all97` rows).
+
+## `out_A15.jsonl` — 300-question CE-selected 5 pages (not shipped)
+
+Produced by `select_pages_a15.py` from `cands_A15.jsonl` (Qwen3-Reranker-0.6B, 2 chunks/page max,
+RRF α=0.5 with coarse order, top-5, page-number order). It is the page source for
+`build_prompts_a15.py` / `q4_judge3.py` / `q4_loopB.py`. Legacy copies also carried 4B
+`pred/reply` fields; consumers only require `pages`.
+
+```json
+{"id": "<str>", "gold": <float>, "type": "table|mixed|text", "pages": [<int> ×5]}
+```
 
 ## `prompts_a15.jsonl` — ready-to-send prompts
 

@@ -4,7 +4,15 @@ A1: 并集 15+15 → 按混合分取 top-5
 B1: 表格路 top-3 + 正文路 top-2（各按本路分数）
 对照: 单路 30 / 并集 30+30
 同时导出 A 的候选（15+15）供 CE 精排
+
+用法：
+  python build_cands_all97.py
+      # 默认：读 lora/test_ids.json 的 test_companies（97 家）→ 1,462 题 → cands_all97.jsonl
+  python build_cands_all97.py --ids-file results/out_q4_5p300.jsonl \\
+      --out lora/cands_A15.jsonl
+      # 300 题设计研究（15+15 A15 池）；--ids-file 可为 JSON {"ids":[...]} 或 JSONL
 """
+import argparse
 import json, math, os, re, collections, random
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
@@ -63,13 +71,32 @@ def bm25(query, texts, pl):
 
 
 def main():
-    meta_ids = json.load(open(OUT / "test_ids.json", encoding="utf-8"))
-    tc = set(meta_ids["test_companies"])
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ids-file", default="",
+                    help="optional JSON {'ids':[...]} or JSONL with an id field; overrides test_companies and preserves order")
+    ap.add_argument("--out", default=str(OUT / "cands_all97.jsonl"))
+    args = ap.parse_args()
+
     qa_all = [json.loads(l) for l in open(P.QA, encoding="utf-8") if l.strip()]
-    qs = [q for q in qa_all if q["company"] in tc]          # 97 家全量 1,462 题
-    ids = [q["id"] for q in qs]
     byid = {q["id"]: q for q in qa_all}
-    print(f"测试公司 {len(tc)} 家 → 题目 {len(qs)}", flush=True)
+    if args.ids_file:
+        p = Path(args.ids_file)
+        if p.suffix == ".jsonl":
+            ids = [json.loads(l)["id"] for l in open(p, encoding="utf-8") if l.strip()]
+        else:
+            obj = json.load(open(p, encoding="utf-8"))
+            ids = obj["ids"] if isinstance(obj, dict) else obj
+        missing = [i for i in ids if i not in byid]
+        if missing:
+            raise SystemExit(f"ids missing from QA: {len(missing)} (e.g. {missing[:3]})")
+        qs = [byid[i] for i in ids]
+        print(f"ids-file {p} → 题目 {len(qs)}", flush=True)
+    else:
+        meta_ids = json.load(open(OUT / "test_ids.json", encoding="utf-8"))
+        tc = set(meta_ids["test_companies"])
+        qs = [q for q in qa_all if q["company"] in tc]          # 97 家全量 1,462 题
+        ids = [q["id"] for q in qs]
+        print(f"测试公司 {len(tc)} 家 → 题目 {len(qs)}", flush=True)
 
     meta = [json.loads(l) for l in open(IDX / "meta.jsonl", encoding="utf-8")]
     vecs = np.load(IDX / "vectors.npy")
@@ -167,10 +194,12 @@ def main():
         n = stat[name + "__n"]
         print(f"{name:22s}{100*stat[name]/max(n,1):9.2f}%")
 
-    with open(OUT / "cands_all97.jsonl", "w", encoding="utf-8") as f:
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as f:
         for r in a_cands:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    print(f"导出 {len(a_cands)} 条｜平均 {sum(len(r['cand']) for r in a_cands)/len(a_cands):.1f} 页")
+    print(f"导出 {len(a_cands)} 条到 {out_path}｜平均 {sum(len(r['cand']) for r in a_cands)/len(a_cands):.1f} 页")
     # 同时导出一份"全并集"（含 30+30 用），供参考
     print("done")
 
