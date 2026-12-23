@@ -25,9 +25,12 @@ Produced by `build_cands_all97.py`. `cand` is the page-id list in retrieval orde
  "texts": {"<page-id>": "<markdown page>", ...}}      // exactly the keys in `cand`
 ```
 
-## `lora/cands_A15.jsonl` — the 300-question A15 pool
+## `lora/cands_A15.jsonl` — historical 300-question A15 pool
 
-Same schema as above, but `cand` holds the 15+15 dual-path union instead of the flat 20.
+Historical design-study artifact, not shipped and with no producer in this repository (the current
+A15 exporter is not part of the repo). Same schema as above, but `cand` holds the 15+15 dual-path
+union instead of the flat 20. `out_A15.jsonl` (the CE top-5 page choice consumed by
+`build_prompts_a15.py`) is likewise not shipped and has no producer here.
 
 ## `prompts_a15.jsonl` — ready-to-send prompts
 

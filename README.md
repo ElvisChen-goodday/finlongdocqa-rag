@@ -49,7 +49,9 @@ predictions differ, the tie is broken by the first arm (Q4-5p). Discarding ties 
 55.00 EM*.
 
 Retrieval on the same 300: page-level `Recall@5 = 65.83%`, all gold pages inside top-5 =
-44.0%, candidate pool (20 pages/question) page recall = 84.22%.
+44.0%, candidate-pool **page-level** recall = 84.22% (mean fraction of gold pages found; this is
+not the all-gold-in-pool rate, which is 72.7% in the local 300-question diagnostic — evidence not
+shipped).
 
 ---
 
@@ -165,7 +167,7 @@ Offline, no data / GPU / API key needed:
 
 ```bash
 python code/selftest.py        # 29 metric assertions
-python verify_results.py       # 75 checks: main 1,462 table + sidecar provenance + 300-subset (incl. historical three-state verdicts) + 3-arm vote + README anchors
+python verify_results.py       # 80 checks: main 1,462 table + sidecar provenance + 300-subset (incl. historical three-state verdicts) + 3-arm vote + README/diagram anchors
 ```
 
 CI runs both on every push (`.github/workflows/verify.yml`).
@@ -175,7 +177,7 @@ Artifact chain (each file is produced by exactly one command above):
 | artifact | producer | shipped |
 |---|---|---|
 | `lora/cands_all97.jsonl` (154 MB) | `build_cands_all97.py` | no (too large) |
-| `lora/cands_A15.jsonl` | `build_two_path_cands.py` | no |
+| `lora/cands_A15.jsonl`, `out_A15.jsonl` | historical 300-question artifacts; not shipped, no producer in repo | no |
 | `prompts_a15.jsonl` | `build_prompts_a15.py` | no |
 | `out_all97.jsonl` | `run_all97.sh` (4B + LoRA) | yes |
 | `out_q4_5p300.jsonl`, `out_q4_30p300.jsonl` | `q4_eval.py` | yes |
@@ -270,7 +272,7 @@ on the candidate answer (see negative results).
 ```
 code/       pipeline, judges, metrics, diagnostics (38 Python modules + run_all97.sh; selftest included)
 results/    the JSONL runs quoted above
-diagrams/   architecture (HTML + PNG)
+diagrams/   architecture (HTML + PNG) + two-state judge diagram
 samples/    artifact schemas — no benchmark data is redistributed
 ```
 

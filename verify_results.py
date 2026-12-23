@@ -170,6 +170,18 @@ def main():
     # the strict-EM column of the 300-question study is deliberately not claimed
     ok("strict EM" in README, "README missing strict EM caveat")
 
+    # ---------- diagram / README consistency for the P0 facts ----------
+    diag = (ROOT / "diagrams" / "judge2_arch.html").read_text(encoding="utf-8")
+    ok("NONE 1,217｜MISSING 245" in diag and "修好 42｜改坏 0" in diag,
+       "judge2_arch diagram has stale judge stats")
+    ok("133,662" in diag and "150,251" not in diag, "judge2_arch diagram has stale table count")
+    ok("NONE 1,147" not in diag and "修好 44" not in diag and "+3.01" not in diag,
+       "judge2_arch diagram has stale full-run numbers")
+    arch = (ROOT / "diagrams" / "architecture.html").read_text(encoding="utf-8")
+    ok("72.7%" in arch and "84.22%" in arch, "detailed architecture missing pool-recall distinction")
+    ok("candidate-pool **page-level** recall = 84.22%" in README and "72.7%" in README,
+       "README missing pool-recall distinction")
+
     print(f"OK: {checks} checks passed (main 1,462 table + sidecar + 7 result files + 3-arm vote + README anchors)")
 
 

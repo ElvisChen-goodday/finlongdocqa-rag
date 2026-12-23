@@ -75,7 +75,7 @@
   <rect x="72" y="96" width="500" height="74" rx="6" fill="#0f172a"/>
   <rect x="72" y="96" width="500" height="74" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
   <text x="90" y="126" fill="#e2e8f0" font-size="14" font-weight="600">语料：页级 Markdown + 结构化表</text>
-  <text x="90" y="150" fill="#c4b5fd" font-size="10">1,456 报告 · 150,251 张表 · rows / cells 已抽出</text>
+  <text x="90" y="150" fill="#c4b5fd" font-size="10">1,456 报告 · 133,662 张表 · 3.60M cells（结构化）</text>
 
   <rect x="600" y="96" width="500" height="74" rx="6" fill="#0f172a"/>
   <rect x="600" y="96" width="500" height="74" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
@@ -85,7 +85,7 @@
   <rect x="1128" y="96" width="560" height="74" rx="6" fill="#0f172a"/>
   <rect x="1128" y="96" width="560" height="74" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
   <text x="1146" y="126" fill="#e2e8f0" font-size="14" font-weight="600">候选并集 cands_all97（每题 20 页）</text>
-  <text x="1146" y="150" fill="#a5f3fc" font-size="10">表格路 15 + 正文路 15 去重 · 逐页召回 84.22%</text>
+  <text x="1146" y="150" fill="#a5f3fc" font-size="10">表格路 15 + 正文路 15 去重 · 页级召回 84.22%</text>
 
   <!-- ================= 主链 ================= -->
   <path d="M 380 296 L 380 320" stroke="#64748b" stroke-width="1.5" marker-end="url(#ar)"/>
@@ -102,7 +102,7 @@
   <rect x="60" y="322" width="640" height="80" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
   <text x="78" y="350" fill="#e2e8f0" font-size="14" font-weight="600">候选并集：每题 20 页</text>
   <text x="78" y="372" fill="#a5f3fc" font-size="10">双路召回预生成（表格路 + 正文路）</text>
-  <text x="78" y="390" fill="#94a3b8" font-size="10">逐页召回 84.22%（300 题实测）</text>
+  <text x="78" y="390" fill="#94a3b8" font-size="10">页级召回 84.22%（300 题实测；非整题齐备）</text>
 
   <rect x="60" y="428" width="640" height="88" rx="6" fill="#0f172a"/>
   <rect x="60" y="428" width="640" height="88" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
@@ -184,11 +184,11 @@
   <rect x="820" y="762" width="420" height="158" rx="6" fill="none"
         stroke="#475569" stroke-width="1" stroke-dasharray="4,4"/>
   <text x="838" y="788" fill="#cbd5e1" font-size="11" font-weight="600">全量 1,462 题实测</text>
-  <text x="838" y="812" fill="#94a3b8" font-size="10">NONE 1,147｜MISSING 280</text>
-  <text x="838" y="834" fill="#94a3b8" font-size="10">修好 44｜改坏 0（唯一改坏来自已删的 WORDING）</text>
-  <text x="838" y="856" fill="#a7f3d0" font-size="10">+3.01 EM / +3.15 Tol</text>
-  <text x="838" y="878" fill="#64748b" font-size="9.5">其中 19 题是「基线答 0」被重试救回</text>
-  <text x="838" y="900" fill="#64748b" font-size="9.5">轮数分布：1 轮 1,147｜2 轮 108｜3 轮 207</text>
+  <text x="838" y="812" fill="#94a3b8" font-size="10">NONE 1,217｜MISSING 245</text>
+  <text x="838" y="834" fill="#94a3b8" font-size="10">修好 42｜改坏 0（245 触发中 22 题原本已对）</text>
+  <text x="838" y="856" fill="#a7f3d0" font-size="10">+2.87 EM* / +2.80 Tol / +2.12 strict</text>
+  <text x="838" y="878" fill="#64748b" font-size="9.5">181 题仍错：160（88.4%）金标不在 20 页池</text>
+  <text x="838" y="900" fill="#64748b" font-size="9.5">轮数：1轮 1,217｜2轮 98｜3轮 7｜+复判 140</text>
 
   <!-- ================= 图例 ================= -->
   <line x1="60" y1="1012" x2="104" y2="1012" stroke="#64748b" stroke-width="1.5" marker-end="url(#ar)"/>
@@ -207,9 +207,9 @@
   <div class="card">
     <div class="card-header"><div class="card-dot cyan"></div><h3>数据与检索</h3></div>
     <ul>
-      <li>语料：<b>1,456 报告</b> · 150,251 表 · 页级 Markdown</li>
+      <li>语料：<b>1,456 报告</b> · 133,662 表 · 页级 Markdown</li>
       <li>页向量：<b>219,631 × 1024</b>（BGE-M3）</li>
-      <li>候选：<b>20 页/题</b>，逐页召回 <b>84.22%</b></li>
+      <li>候选：<b>20 页/题</b>，页级召回 <b>84.22%</b>（整题齐备 72.7%*）</li>
       <li>CE 精排后：金标全在 top-5 <b>44.0%</b></li>
     </ul>
   </div>
@@ -217,15 +217,15 @@
     <div class="card-header"><div class="card-dot rose"></div><h3>两态判官（全量 1,462 实测）</h3></div>
     <ul>
       <li>判官输入只有 <b>问题 + 答案文本</b></li>
-      <li>NONE <b>1,147</b>｜MISSING <b>280</b></li>
-      <li>修好 <b>44</b>｜改坏 <b>0</b>（19 题是“答 0”被救回）</li>
-      <li>对比基线：<b>+3.01 EM / +3.15 Tol</b></li>
+      <li>NONE <b>1,217</b>｜MISSING <b>245</b></li>
+      <li>修好 <b>42</b>｜改坏 <b>0</b>（245 触发中 22 题原本已对）</li>
+      <li>对比基线：<b>+2.87 EM* / +2.80 Tol / +2.12 strict</b></li>
     </ul>
   </div>
   <div class="card">
     <div class="card-header"><div class="card-dot amber"></div><h3>验证状态</h3></div>
     <ul>
-      <li><b>已验证</b>：全量 1,462 题 +3.01pp；3 轮收敛（4–5 轮 0 变化）</li>
+      <li><b>已验证</b>：全量 1,462 题 +2.80 Tol / +2.12 strict；3 轮上限（4–5 轮 0 变化）</li>
       <li><b>已删除</b>：WORDING 分支（净 0，且是唯一改坏来源）</li>
       <li><b>未验证</b>：与 30 页 / 多答案投票叠加</li>
     </ul>
@@ -233,8 +233,8 @@
 </div>
 
 <div class="footer">
-  <div>图源：q4_judge_full.py（全量）· q4_judge3.py（300 题消融）</div>
-  <div>指标口径：EM = 四舍五入到金标小数位；Tol = 1e-4 + 1e-3·max(|gold|,1e-12)</div>
+  <div>图源：q4_judge_full.py（全量 two-state）· out_judge_full_strict.metrics.json</div>
+  <div>口径：EM*（金标小数位）· Tol · strict EM（§A.3）；*72.7% = local 300-question diagnostic, evidence not shipped</div>
 </div>
 
 </body>
