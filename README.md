@@ -2,7 +2,7 @@
 
 Document-level numerical QA over financial reports: a page-level retrieval pipeline
 with a **two-state answer judge** (NONE / MISSING) that re-retrieves only when the
-answer is provably incomplete.
+judge identifies missing answer components.
 
 Evaluated on [FinLongDocQA](https://github.com/AI-Application-and-Integration-Lab/FinLongDocQA)
 — 1,462 questions from 97 company-level held-out reports.
