@@ -8,7 +8,7 @@ Evaluated on [FinLongDocQA](https://github.com/AI-Application-and-Integration-La
 — 1,462 questions from 97 company-level held-out reports.
 
 **Headline:** baseline single-pass (5 pages) → **two-state judge** (average 1.36 rounds, cap 3):
-**Tol 47.67 → 50.48** (+2.8pp), strict EM **38.17 → 40.29** (+2.1pp) on 1,462 questions, with **42 fixed / 0 broken** answers.
+**Tol 47.67 → 50.48** (+2.8pp), strict EM **38.17 → 40.29** (+2.1pp) on 1,462 questions. The intervention count is metric-specific: **42 fixed / 0 broken on EM*** (our legacy metric, not the paper's); under **Tol: 42 fixed / 1 broken** (net +41) and under **strict EM: 32 fixed / 1 broken** (net +31).
 
 ---
 
@@ -79,7 +79,9 @@ Why the repair is a **union**, never a replacement: replacing the page set dropp
 pages in 14/34 triggered questions (net −2.0pp); keeping them and re-ranking the union
 removes that failure mode entirely.
 
-Judge stats on 1,462 questions: `NONE 1,217 | MISSING 245`, 42 fixed, 0 broken,
+Judge stats on 1,462 questions: `NONE 1,217 | MISSING 245`; repair transitions by metric:
+**EM*** 42 fixed / 0 broken, **Tol** 42 fixed / 1 broken (net +41),
+**strict EM** 32 fixed / 1 broken (net +31);
 3,988 model calls, 146 minutes (estimated / recorded wall clock — see Cost and headroom for provenance).
 
 ![architecture](diagrams/architecture.png)
@@ -170,7 +172,7 @@ Offline, no data / GPU / API key needed:
 
 ```bash
 python code/selftest.py        # 29 metric assertions
-python verify_results.py       # 85 checks: main 1,462 table + sidecar provenance + 300-subset (incl. historical three-state verdicts) + 3-arm vote + README/diagram anchors + A15 reproduction chain
+python verify_results.py       # 91 checks: main 1,462 table + sidecar provenance + 300-subset (incl. historical three-state verdicts) + 3-arm vote + README/diagram anchors + A15 reproduction chain
 ```
 
 CI runs both on every push (`.github/workflows/verify.yml`).
@@ -270,6 +272,9 @@ on the candidate answer (see negative results).
 * The judge never sees the pages: it detects *missing components*, not wrong numbers. Measured
   on the 181 triggered-but-unfixed questions, **88.4%** are cases where the gold value is absent
   from the entire candidate pool — invisible to a component-level judge.
+* **"0 broken" is observed, not guaranteed.** The 42 fixed / 0 broken count is defined on EM*
+  for this run and candidate pool; Tol and strict EM each have 1 regression (42/1 and 32/1).
+  A single benchmark run cannot establish that the component is unable to break a correct answer.
 * Dataset licence is the benchmark's own (NTU AI²Lab); no benchmark data is redistributed here.
 
 ## Contents

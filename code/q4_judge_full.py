@@ -222,8 +222,19 @@ def main():
                    and round(float(r["base_pred"]), 2) == round(float(r["gold"]), 2))
     judge_em2 = sum(1 for r in rows_all if r.get("pred") is not None
                     and round(float(r["pred"]), 2) == round(float(r["gold"]), 2))
-    fixed = sum(1 for r in rows_all if (not r["base_em"]) and r["em_paper"])
-    broken = sum(1 for r in rows_all if r["base_em"] and (not r["em_paper"]))
+    def transitions(base_key, new_key):
+        return {
+            "fixed": sum(1 for r in rows_all if (not r[base_key]) and r[new_key]),
+            "broken": sum(1 for r in rows_all if r[base_key] and (not r[new_key])),
+        }
+
+    fixed_broken_by_metric = {
+        "em_star": transitions("base_em", "em_paper"),
+        "tol": transitions("base_tol", "tol"),
+        "strict_em": transitions("base_strict", "strict_em"),
+    }
+    fixed = fixed_broken_by_metric["em_star"]["fixed"]
+    broken = fixed_broken_by_metric["em_star"]["broken"]
     verdicts = {"NONE": 0, "MISSING": 0}
     for r in rows_all:
         v = r["trace"][0]["verdict"] if r["trace"] else "NONE"
@@ -239,8 +250,11 @@ def main():
           f"｜Δ EM(论) {100*(agg('em_paper')-agg('base_em'))/n:+.2f}pp"
           f"｜Δ Tol {100*(agg('tol')-agg('base_tol'))/n:+.2f}pp"
           f"｜Δ strict {100*(agg('strict_em')-agg('base_strict'))/n:+.2f}pp")
-    print(f"判官分布: {verdicts}｜修好 {fixed}｜改坏 {broken}"
+    print(f"判官分布: {verdicts}｜EM* 修好 {fixed}｜改坏 {broken}"
           f"｜调用 {llm.calls}｜{(time.time()-t0)/60:.1f} 分钟")
+    print("修好/改坏（按指标）: "
+          + "；".join(f"{k} {v['fixed']}/{v['broken']}"
+                     for k, v in fixed_broken_by_metric.items()))
 
     # 续跑时 llm.calls 只含本进程；从 trace 重建全量调用数（±0.3%，见 README）
     calls_est = 0
@@ -252,7 +266,12 @@ def main():
     # 机器生成的指标 sidecar：下游脚本只读这个文件，杜绝手填数字
     meta = {
         "n": n, "rounds_cap": args.rounds, "safe_final": args.safe_final,
-        "verdicts": verdicts, "fixed": fixed, "broken": broken,
+        "verdicts": verdicts,
+        "fixed": fixed, "broken": broken,
+        "fixed_metric": "em_star",
+        "fixed_broken_by_metric": fixed_broken_by_metric,
+        "fixed_note": "top-level fixed/broken are defined on em_star (em_paper); "
+                      "see fixed_broken_by_metric for tol and strict_em",
         "calls_measured": llm.calls, "calls_estimate": calls_est,
         "minutes_measured": round((time.time() - t0) / 60, 2),
         "minutes_estimate": None,

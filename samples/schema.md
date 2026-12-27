@@ -113,6 +113,12 @@ from the JSONL; if the two disagree, the JSONL wins.
 {"n": <int>, "rounds_cap": <int>, "safe_final": <bool>,
  "verdicts": {"NONE": <int>, "MISSING": <int>},
  "fixed": <int>, "broken": <int>,
+ "fixed_metric": "em_star",
+ "fixed_broken_by_metric": {
+   "em_star": {"fixed": <int>, "broken": <int>},
+   "tol": {"fixed": <int>, "broken": <int>},
+   "strict_em": {"fixed": <int>, "broken": <int>}},
+ "fixed_note": "<str>",
  "calls_measured": <int|null>, "calls_estimate": <int>,
  "minutes_measured": <float|null>, "minutes_estimate": <float|null>, "cost_note": "<str>",
  "baseline": {"em2": <pct>, "em_legacy": <pct>, "tol": <pct>, "strict_em": <pct>},
@@ -120,6 +126,10 @@ from the JSONL; if the two disagree, the JSONL wins.
  "delta":     {"em2": <pp>,  "em_legacy": <pp>,  "tol": <pp>,  "strict_em": <pp>},
  "out": "<path>"}
 ```
+
+Top-level `fixed` / `broken` are **EM*** (`em_paper`, the legacy metric) for backward
+compatibility — the shipped sidecar is EM* 42/0, Tol 42/1, strict EM 32/1; always quote the
+metric-specific `fixed_broken_by_metric` entry when discussing breakage.
 
 `calls_measured` / `minutes_measured` cover only the current process (0 / 0.0 after a fully
 resumed run, as in the shipped sidecar where they are `null`); `calls_estimate` is

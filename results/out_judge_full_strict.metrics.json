@@ -8,6 +8,22 @@
   },
   "fixed": 42,
   "broken": 0,
+  "fixed_metric": "em_star",
+  "fixed_broken_by_metric": {
+    "em_star": {
+      "fixed": 42,
+      "broken": 0
+    },
+    "tol": {
+      "fixed": 42,
+      "broken": 1
+    },
+    "strict_em": {
+      "fixed": 32,
+      "broken": 1
+    }
+  },
+  "fixed_note": "top-level fixed/broken are defined on em_star (em_paper); see fixed_broken_by_metric for tol and strict_em",
   "calls_estimate": 3988,
   "baseline": {
     "em2": 49.11080711354309,

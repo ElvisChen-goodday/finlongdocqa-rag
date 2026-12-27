@@ -73,9 +73,23 @@ def main():
         v = r["trace"][0]["verdict"] if r.get("trace") else "NONE"
         verdicts[v] = verdicts.get(v, 0) + 1
     ok(verdicts == {"NONE": 1217, "MISSING": 245}, f"verdicts {verdicts}")
-    fixed = sum(1 for r in rows if (not r["base_em"]) and r["em_paper"])
-    broken = sum(1 for r in rows if r["base_em"] and (not r["em_paper"]))
-    ok((fixed, broken) == (42, 0), f"fixed/broken {fixed}/{broken}")
+    transitions = {
+        "em_star": (
+            sum(1 for r in rows if (not r["base_em"]) and r["em_paper"]),
+            sum(1 for r in rows if r["base_em"] and (not r["em_paper"])),
+        ),
+        "tol": (
+            sum(1 for r in rows if (not r["base_tol"]) and r["tol"]),
+            sum(1 for r in rows if r["base_tol"] and (not r["tol"])),
+        ),
+        "strict_em": (
+            sum(1 for r in rows if (not r["base_strict"]) and r["strict_em"]),
+            sum(1 for r in rows if r["base_strict"] and (not r["strict_em"])),
+        ),
+    }
+    ok(transitions["em_star"] == (42, 0), f"EM* fixed/broken {transitions['em_star']}")
+    ok(transitions["tol"] == (42, 1), f"Tol fixed/broken {transitions['tol']}")
+    ok(transitions["strict_em"] == (32, 1), f"Strict fixed/broken {transitions['strict_em']}")
 
     calc = {}
     for arm, pre in (("baseline", "base_"), ("judge", "")):
@@ -91,7 +105,12 @@ def main():
     meta = json.loads((RES / "out_judge_full_strict.metrics.json").read_text(encoding="utf-8"))
     ok(meta["n"] == 1462 and meta["rounds_cap"] == 3 and meta["safe_final"] is True, "sidecar header")
     ok(meta["out"] == "out_judge_full_strict.jsonl", f"sidecar out={meta.get('out')}")
-    ok(meta["verdicts"] == verdicts and meta["fixed"] == 42 and meta["broken"] == 0, "sidecar verdicts/fixed")
+    ok(meta["verdicts"] == verdicts and meta["fixed"] == 42 and meta["broken"] == 0,
+       "sidecar verdicts/fixed")
+    ok(meta.get("fixed_metric") == "em_star", f"fixed_metric={meta.get('fixed_metric')}")
+    expected_transitions = {k: {"fixed": v[0], "broken": v[1]} for k, v in transitions.items()}
+    ok(meta.get("fixed_broken_by_metric") == expected_transitions,
+       f"fixed_broken_by_metric={meta.get('fixed_broken_by_metric')}")
     for arm in ("baseline", "judge"):
         for key, val in calc[arm].items():
             ok(abs(meta[arm][key] - val) < 1e-6, f"sidecar {arm}.{key}: {meta[arm][key]} vs {val}")
@@ -105,7 +124,8 @@ def main():
 
     # ---------- README main-table anchors ----------
     for s in ("49.11", "51.92", "50.34", "53.21", "47.67", "50.48", "38.17", "40.29",
-              "42 fixed / 0 broken", "NONE 1,217 | MISSING 245"):
+              "42 fixed / 0 broken", "42 fixed / 1 broken", "32 fixed / 1 broken",
+              "NONE 1,217 | MISSING 245"):
         ok(s in README, f"README missing {s}")
 
     # ---------- 300-question design-study files ----------
