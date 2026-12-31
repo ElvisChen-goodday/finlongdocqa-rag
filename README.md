@@ -7,8 +7,10 @@ judge identifies missing answer components.
 Evaluated on [FinLongDocQA](https://github.com/AI-Application-and-Integration-Lab/FinLongDocQA)
 — 1,462 questions from 97 company-level held-out reports.
 
-**Headline:** baseline single-pass (5 pages) → **two-state judge** (average 1.36 rounds, cap 3):
+**Headline:** baseline single-pass (5 pages) → **two-state judge** (average 1.27 main-loop rounds, cap 3; 1.36 judge calls/question including 140 post-hoc final safety checks):
 **Tol 47.67 → 50.48** (+2.8pp), strict EM **38.17 → 40.29** (+2.1pp) on 1,462 questions. The intervention count is metric-specific: **42 fixed / 0 broken on EM*** (our legacy metric, not the paper's); under **Tol: 42 fixed / 1 broken** (net +41) and under **strict EM: 32 fixed / 1 broken** (net +31).
+
+Cap-3 stats: 147 of 245 triggered questions reached 3 loop rounds (140 all-MISSING + a final safety check; 7 ended NONE on round 3); 102 retained the same numeric prediction (97 the exact raw reply), while the cap group still contains 5 EM* / 6 Tol fixes.
 
 ---
 
@@ -25,6 +27,8 @@ the paper's §A.3; `Strict EM` = normalized string equality (§A.3).
 | Qwen4-35B-A3B, 5 pages (baseline) | 49.11 | 50.34 | 47.67 | 38.17 | – |
 | **+ two-state judge** | **51.92** | **53.21** | **50.48** | **40.29** | **40.77** |
 | Δ | +2.80 | +2.87 | +2.80 | +2.12 | – |
+
+Exact McNemar on the same 1,462 paired questions: Tol **p = 1.0e-11** (1 vs 42 discordant); strict EM **p = 7.9e-9** (1 vs 32 discordant); EM* **p = 4.5e-13** (0 vs 42 discordant).
 
 Paper's reported numbers (their own 7,527-question split, **not** this subset):
 Gemini-3-Flash single-round 33.03 EM / 41.93 Tol; FinLongDocAgent 41.34 EM / 43.54 Tol / 51.29 F1.
@@ -82,7 +86,7 @@ removes that failure mode entirely.
 Judge stats on 1,462 questions: `NONE 1,217 | MISSING 245`; repair transitions by metric:
 **EM*** 42 fixed / 0 broken, **Tol** 42 fixed / 1 broken (net +41),
 **strict EM** 32 fixed / 1 broken (net +31);
-3,988 model calls, 146 minutes (estimated / recorded wall clock — see Cost and headroom for provenance).
+3,988 model calls (estimated), 146 minutes recorded wall clock (sidecar `minutes_estimate`; `minutes_measured=null`) — see Cost and headroom for provenance.
 
 ![architecture](diagrams/architecture.png)
 
@@ -172,7 +176,7 @@ Offline, no data / GPU / API key needed:
 
 ```bash
 python code/selftest.py        # 29 metric assertions
-python verify_results.py       # 91 checks: main 1,462 table + sidecar provenance + 300-subset (incl. historical three-state verdicts) + 3-arm vote + README/diagram anchors + A15 reproduction chain
+python verify_results.py       # 113 checks: main 1,462 table + sidecar provenance + 300-subset (incl. historical three-state verdicts) + 3-arm vote + README/diagram anchors + A15 reproduction chain
 ```
 
 CI runs both on every push (`.github/workflows/verify.yml`).
@@ -221,12 +225,17 @@ em_three_ways.py / analyze_*.py   → read a result JSONL, print metrics
 | judge-side calls | 2,526 (63% of all calls) — estimated |
 | calls per net-fixed answer | 60 — estimated |
 | wall clock | 146 min → 6.0 s/question, 100 min per 1,000 questions — recorded wall clock |
-| average rounds | 1.36 (83% of questions stop after exactly one round) |
+| average loop rounds | **1.27** (83% of questions stop after exactly one round) |
+| average judge calls | **1.36**, including 140 `--safe-final` post-hoc checks (max 4) |
+| tokens | **not measured / not persisted** |
 
 Cost provenance: in the shipped sidecar `calls_measured` / `minutes_measured` are `null` because the
 JSONL was assembled across resumed runs and `q4_judge_full.py` only counts the current process.
-`calls_estimate` (3,988) is reconstructed as `1 + len(trace) + MISSING non-final rounds` per
-question; `minutes_estimate` (146) is the recorded wall clock of the full run.
+`calls_estimate` (3,988) is the sum of per-row `solve_calls + judge_calls` (equivalently
+`1 + len(trace) + MISSING non-final rounds` on this artifact); `minutes_estimate` (146) is the
+recorded wall clock of the full run. In the shipped JSONL,
+`rounds` is main-loop rounds (max 3) and `judge_calls` includes the optional `final_check` (max 4);
+token counts were not persisted.
 
 Where the remaining headroom is — of the 245 triggered questions:
 
@@ -275,6 +284,12 @@ on the candidate answer (see negative results).
 * **"0 broken" is observed, not guaranteed.** The 42 fixed / 0 broken count is defined on EM*
   for this run and candidate pool; Tol and strict EM each have 1 regression (42/1 and 32/1).
   A single benchmark run cannot establish that the component is unable to break a correct answer.
+* **Round-count and cost provenance.** In the shipped JSONL, `rounds` is main-loop rounds
+  (mean 1.27, max 3) and `judge_calls` includes the optional `--safe-final` post-hoc check
+  (mean 1.36, max 4). Of 245 triggered questions, 147 reached the 3-round cap (140 all-MISSING
+  + final check; 7 ended NONE on round 3); 102 kept the same numeric prediction (97 exact raw
+  reply), while the cap group still contains 5 EM* / 6 Tol fixes. `calls_measured` is `null`;
+  3,988 is a trace-derived estimate and no token counts were persisted.
 * Dataset licence is the benchmark's own (NTU AI²Lab); no benchmark data is redistributed here.
 
 ## Contents

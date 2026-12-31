@@ -91,12 +91,19 @@ answer string** (everything after the last `ANSWER:`), which is what strict EM c
  "em2": <bool>, "em_paper": <bool>, "base_em": <bool>,
  "tol": <bool>, "base_tol": <bool>,
  "strict_em": <bool>, "base_strict": <bool>, "f1": <float>,
- "rounds": <int>, "trace": [
+ "rounds": <int>, "loop_rounds": <int>, "judge_calls": <int>,
+ "final_check": <bool>, "solve_calls": <int>, "trace": [
     {"round": <int>, "verdict": "NONE|MISSING",
      "components": ["<missing component>", ...], "pred": <float|null>},
     {"round": <int>, "verdict": "...", "final_check": true}    // only with --safe-final
  ]}
 ```
+
+`rounds` and `loop_rounds` are the main-loop rounds (cap 3); `judge_calls` is
+`len(trace)` and includes the optional `--safe-final` post-hoc check (max 4).
+`final_check` records whether that post-hoc check ran, and `solve_calls` counts the
+baseline solve plus actual re-solves; total calls on a row are `solve_calls +
+judge_calls`.
 
 ## `out_judge3.jsonl` — historical 300-question three-state artifact
 
@@ -119,7 +126,17 @@ from the JSONL; if the two disagree, the JSONL wins.
    "tol": {"fixed": <int>, "broken": <int>},
    "strict_em": {"fixed": <int>, "broken": <int>}},
  "fixed_note": "<str>",
- "calls_measured": <int|null>, "calls_estimate": <int>,
+ "em2_transition": {"fixed": <int>, "broken": <int>},
+ "loop_rounds": {"mean": <float>, "max": <int>, "distribution": {"1": <int>, ...}},
+ "judge_calls": {"mean": <float>, "max": <int>, "final_checks": <int>,
+                 "distribution": {"1": <int>, ...}},
+ "round_cap_stats": {"cap": <int>, "triggered": <int>, "reached_cap": <int>,
+                     "reached_cap_pct": <float>, "all_missing": <int>,
+                     "ends_none_at_cap": <int>, "same_pred": <int>,
+                     "same_reply": <int>, "fixed_em_star": <int>, "fixed_tol": <int>},
+ "paired_mcnemar": {"tol": {"discordant_old_only": <int>, "discordant_new_only": <int>,
+                            "n_discordant": <int>, "p_two_sided": <float>}, ...},
+ "calls_measured": <int|null>, "calls_estimate": <int>, "tokens_measured": <null>,
  "minutes_measured": <float|null>, "minutes_estimate": <float|null>, "cost_note": "<str>",
  "baseline": {"em2": <pct>, "em_legacy": <pct>, "tol": <pct>, "strict_em": <pct>},
  "judge":     {"em2": <pct>, "em_legacy": <pct>, "tol": <pct>, "strict_em": <pct>, "f1": <pct>},
@@ -133,5 +150,8 @@ metric-specific `fixed_broken_by_metric` entry when discussing breakage.
 
 `calls_measured` / `minutes_measured` cover only the current process (0 / 0.0 after a fully
 resumed run, as in the shipped sidecar where they are `null`); `calls_estimate` is
-reconstructed from the per-question trace. `out_loopB_*.jsonl` do not persist `reply`, so only
-EM2 / EM* / Tol are recomputable for those files (`strict EM` / `F1` print as `n/a`).
+reconstructed from the per-question trace. `rounds` / `loop_rounds` count main-loop rounds
+(max 3); `judge_calls` includes the optional `--safe-final` post-hoc check (max 4).
+`tokens_measured` is `null`: token counts were not persisted in the shipped artifacts.
+`out_loopB_*.jsonl` do not persist `reply`, so only EM2 / EM* / Tol are recomputable for those
+files (`strict EM` / `F1` print as `n/a`).

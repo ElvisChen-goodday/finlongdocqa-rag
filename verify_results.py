@@ -6,13 +6,15 @@ Checks:
   * results/out_judge_full_strict.jsonl reproduces the README main table and the metrics sidecar
     (baseline -> two-state judge: EM2 / EM* / Tol / strict EM / F1, fixed/broken, verdicts);
   * the cost-provenance fields in the sidecar are the honest measured/estimate form;
+  * canonical loop_rounds / judge_calls fields, cap-3 stats, EM2 transition and exact McNemar p-values
+    are recomputed from the JSONL trace and matched against the sidecar;
   * the 300-question design-study JSONLs reproduce the README table and the 3-arm vote
     (majority, 49/300 distinct-value ties broken by the first arm; drop-tie gives 55.00 EM*);
   * README contains the headline anchors.
 
 Usage: python verify_results.py
 """
-import json, sys
+import json, math, sys
 from collections import Counter
 from pathlib import Path
 
@@ -121,11 +123,100 @@ def main():
     ok(meta.get("minutes_measured") is None and meta.get("minutes_estimate") == 146.0, "minutes provenance")
     ok("calls" not in meta and "minutes" not in meta, "legacy unlabelled calls/minutes keys still present")
     ok("cost_note" in meta and "estimate" in meta["cost_note"], "cost_note")
+    ok(meta.get("tokens_measured") is None, "tokens_measured should be null")
+
+    # ---------- canonical round / judge-call fields and new sidecar stats ----------
+    ok(all(k in rows[0] for k in ("rounds", "loop_rounds", "judge_calls",
+                                   "final_check", "solve_calls")),
+       "JSONL missing canonical round/call fields")
+    loop_counts = [sum(1 for e in (r.get("trace") or []) if not e.get("final_check"))
+                   for r in rows]
+    judge_counts = [len(r.get("trace") or []) for r in rows]
+    ok(all(r["rounds"] == r["loop_rounds"] == lc
+           for r, lc in zip(rows, loop_counts)), "rounds/loop_rounds mismatch")
+    ok(all(r["judge_calls"] == jc for r, jc in zip(rows, judge_counts)),
+       "judge_calls mismatch")
+    ok(all(bool(r["final_check"]) == any(e.get("final_check") for e in r.get("trace") or [])
+           for r in rows), "final_check flag mismatch")
+    ok(meta["loop_rounds"] == {
+        "mean": round(sum(loop_counts) / n, 4),
+        "max": max(loop_counts),
+        "distribution": {str(k): v for k, v in sorted(Counter(loop_counts).items())},
+    }, f"sidecar loop_rounds {meta.get('loop_rounds')}")
+    ok(meta["judge_calls"] == {
+        "mean": round(sum(judge_counts) / n, 4),
+        "max": max(judge_counts),
+        "final_checks": sum(1 for r in rows if r.get("final_check")),
+        "distribution": {str(k): v for k, v in sorted(Counter(judge_counts).items())},
+    }, f"sidecar judge_calls {meta.get('judge_calls')}")
+    triggered = [r for r in rows if (r.get("trace") or [{}])[0].get("verdict") != "NONE"]
+    cap_rows = [r for r in rows if r["loop_rounds"] == 3]
+    cap_stats = {
+        "cap": 3,
+        "triggered": len(triggered),
+        "reached_cap": len(cap_rows),
+        "reached_cap_pct": round(100 * len(cap_rows) / len(triggered), 1),
+        "all_missing": sum(1 for r in cap_rows if all(
+            e.get("verdict") == "MISSING" for e in r.get("trace") or []
+            if not e.get("final_check"))),
+        "ends_none_at_cap": sum(1 for r in cap_rows if any(
+            e.get("verdict") == "NONE" for e in r.get("trace") or [])),
+        "same_pred": sum(1 for r in cap_rows if r["pred"] == r["base_pred"]),
+        "same_reply": sum(1 for r in cap_rows if r["reply"] == r["base_reply"]),
+        "fixed_em_star": sum(1 for r in cap_rows if (not r["base_em"]) and r["em_paper"]),
+        "fixed_tol": sum(1 for r in cap_rows if (not r["base_tol"]) and r["tol"]),
+    }
+    ok(meta.get("round_cap_stats") == cap_stats, f"sidecar round_cap_stats {meta.get('round_cap_stats')}")
+    ok(cap_stats["triggered"] == 245 and cap_stats["reached_cap"] == 147 and
+       cap_stats["all_missing"] == 140 and cap_stats["ends_none_at_cap"] == 7 and
+       cap_stats["same_pred"] == 102 and cap_stats["same_reply"] == 97 and
+       cap_stats["fixed_em_star"] == 5 and cap_stats["fixed_tol"] == 6,
+       f"cap stats changed: {cap_stats}")
+
+    def em2_ok(r, key):
+        return r[key] is not None and round(float(r[key]), 2) == round(float(r["gold"]), 2)
+
+    em2_transition = {
+        "fixed": sum(1 for r in rows if (not em2_ok(r, "base_pred")) and em2_ok(r, "pred")),
+        "broken": sum(1 for r in rows if em2_ok(r, "base_pred") and (not em2_ok(r, "pred"))),
+    }
+    ok(meta.get("em2_transition") == em2_transition == {"fixed": 41, "broken": 0},
+       f"sidecar em2_transition {meta.get('em2_transition')}")
+
+    def mcnemar(base_key, new_key):
+        old_only = sum(1 for r in rows if r.get(base_key) and not r.get(new_key))
+        new_only = sum(1 for r in rows if (not r.get(base_key)) and r.get(new_key))
+        m = old_only + new_only
+        k = min(old_only, new_only)
+        p = 2 * sum(math.comb(m, i) for i in range(k + 1)) / (2 ** m) if m else 1.0
+        return {"discordant_old_only": old_only, "discordant_new_only": new_only,
+                "n_discordant": m, "p_two_sided": p}
+
+    expected_mcnemar = {
+        "tol": mcnemar("base_tol", "tol"),
+        "strict_em": mcnemar("base_strict", "strict_em"),
+        "em_star": mcnemar("base_em", "em_paper"),
+    }
+    got_mcnemar = meta.get("paired_mcnemar") or {}
+    for key, exp in expected_mcnemar.items():
+        got = got_mcnemar.get(key, {})
+        ok(got.get("discordant_old_only") == exp["discordant_old_only"] and
+           got.get("discordant_new_only") == exp["discordant_new_only"] and
+           got.get("n_discordant") == exp["n_discordant"] and
+           abs(got.get("p_two_sided", 0.0) - exp["p_two_sided"]) <= 1e-15 +
+           1e-9 * abs(exp["p_two_sided"]),
+           f"sidecar paired_mcnemar.{key}: {got}")
+    ok(expected_mcnemar["tol"]["p_two_sided"] == 1.000444171950221e-11 and
+       expected_mcnemar["strict_em"]["p_two_sided"] == 7.916241884231567e-09 and
+       expected_mcnemar["em_star"]["p_two_sided"] == 4.547473508864641e-13,
+       "McNemar exact values changed")
 
     # ---------- README main-table anchors ----------
     for s in ("49.11", "51.92", "50.34", "53.21", "47.67", "50.48", "38.17", "40.29",
               "42 fixed / 0 broken", "42 fixed / 1 broken", "32 fixed / 1 broken",
-              "NONE 1,217 | MISSING 245"):
+              "NONE 1,217 | MISSING 245", "1.27 main-loop rounds", "1.36 judge calls",
+              "147 of 245 triggered questions", "140 all-MISSING", "102 retained",
+              "p = 1.0e-11", "p = 7.9e-9", "not measured / not persisted"):
         ok(s in README, f"README missing {s}")
 
     # ---------- 300-question design-study files ----------

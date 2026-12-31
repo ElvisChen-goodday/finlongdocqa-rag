@@ -48,5 +48,62 @@
   "calls_measured": null,
   "minutes_measured": null,
   "minutes_estimate": 146.0,
-  "cost_note": "calls_measured/minutes_measured are null because the shipped JSONL was assembled across resumed runs and the script only counts the current process; calls_estimate (3988) is reconstructed from the per-question trace; minutes_estimate (146) is the recorded wall clock of the full run."
+  "cost_note": "calls_measured/minutes_measured are null because the shipped JSONL was assembled across resumed runs and the script only counts the current process; calls_estimate (3988) is reconstructed from the per-question trace; minutes_estimate (146) is the recorded wall clock of the full run; token counts were not persisted",
+  "em2_transition": {
+    "fixed": 41,
+    "broken": 0
+  },
+  "loop_rounds": {
+    "mean": 1.2681,
+    "max": 3,
+    "distribution": {
+      "1": 1217,
+      "2": 98,
+      "3": 147
+    }
+  },
+  "judge_calls": {
+    "mean": 1.3639,
+    "max": 4,
+    "final_checks": 140,
+    "distribution": {
+      "1": 1217,
+      "2": 98,
+      "3": 7,
+      "4": 140
+    }
+  },
+  "round_cap_stats": {
+    "cap": 3,
+    "triggered": 245,
+    "reached_cap": 147,
+    "reached_cap_pct": 60.0,
+    "all_missing": 140,
+    "ends_none_at_cap": 7,
+    "same_pred": 102,
+    "same_reply": 97,
+    "fixed_em_star": 5,
+    "fixed_tol": 6
+  },
+  "paired_mcnemar": {
+    "tol": {
+      "discordant_old_only": 1,
+      "discordant_new_only": 42,
+      "n_discordant": 43,
+      "p_two_sided": 1.000444171950221e-11
+    },
+    "strict_em": {
+      "discordant_old_only": 1,
+      "discordant_new_only": 32,
+      "n_discordant": 33,
+      "p_two_sided": 7.916241884231567e-09
+    },
+    "em_star": {
+      "discordant_old_only": 0,
+      "discordant_new_only": 42,
+      "n_discordant": 42,
+      "p_two_sided": 4.547473508864641e-13
+    }
+  },
+  "tokens_measured": null
 }
