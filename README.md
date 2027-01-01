@@ -181,6 +181,16 @@ python verify_results.py       # 113 checks: main 1,462 table + sidecar provenan
 
 CI runs both on every push (`.github/workflows/verify.yml`).
 
+## Audit artifacts
+
+Retrospective application of the [Financial RAG Evaluation & Audit Framework](https://github.com/ElvisChen-goodday/financial-rag-eval):
+
+- [Evaluation Card](docs/evaluation-card.md) — claim, population, configuration, paired decision, cost and boundaries
+- [Claim Register](docs/claim-register.csv) — claim → artifact → verifier → limitation
+- [G0–G5 gap audit](docs/gap-audit.md) — what is supported by shipped artifacts vs what remains local/partial
+
+These documents do not change the reported results.
+
 Artifact chain (each file is produced by exactly one command above):
 
 | artifact | producer | shipped |
