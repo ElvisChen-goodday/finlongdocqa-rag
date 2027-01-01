@@ -9,7 +9,7 @@
 - **Guardrail:** strict EM; legacy `EM*` reported separately.
 - **Design set:** the 300-question A15 ablation subset (`results/out_q4_5p300.jsonl`) is excluded from the test and used only for pipeline design.
 - **Owner:** Ziyin Chen.
-- **Date / commit:** 2027-01-01 / `bbf8934` (result artifacts; this card is a later documentation commit).
+- **Date / commit:** 2027-01-01 / `099d65c` (result artifacts; this card is a later documentation commit).
 - **Decision requested:** publish as a benchmark result; keep it out of production-deployment claims.
 
 ## 2. Data and population
