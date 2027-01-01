@@ -1,0 +1,114 @@
+{
+  "n": 1162,
+  "source_n": 1462,
+  "design_excluded": 300,
+  "source_full": "results/out_judge_full_strict.jsonl",
+  "design_file": "results/out_q4_5p300.jsonl",
+  "design_ids_sha256": "2c626a37a3ae45ded6f3b4a6904cb04f73136a4a623aca7d0f7815cb64caef84",
+  "split_note": "All 300 design-study ids are excluded; 1,162 questions from the same 97 company-level held-out reports remain. Question-level held-out after design, not company-disjoint from the design subset.",
+  "verdicts": {
+    "NONE": 973,
+    "MISSING": 189
+  },
+  "fixed_metric": "tol",
+  "fixed": 30,
+  "broken": 1,
+  "fixed_broken_by_metric": {
+    "em_star": {
+      "fixed": 30,
+      "broken": 0
+    },
+    "tol": {
+      "fixed": 30,
+      "broken": 1
+    },
+    "strict_em": {
+      "fixed": 23,
+      "broken": 0
+    }
+  },
+  "em2_transition": {
+    "fixed": 30,
+    "broken": 0
+  },
+  "loop_rounds": {
+    "mean": 1.2633,
+    "max": 3,
+    "distribution": {
+      "1": 973,
+      "2": 72,
+      "3": 117
+    }
+  },
+  "judge_calls": {
+    "mean": 1.3606,
+    "max": 4,
+    "final_checks": 113,
+    "distribution": {
+      "1": 973,
+      "2": 72,
+      "3": 4,
+      "4": 113
+    }
+  },
+  "round_cap_stats": {
+    "cap": 3,
+    "triggered": 189,
+    "reached_cap": 117,
+    "reached_cap_pct": 61.9,
+    "all_missing": 113,
+    "ends_none_at_cap": 4,
+    "same_pred": 82,
+    "same_reply": 80,
+    "fixed_em_star": 3,
+    "fixed_tol": 4
+  },
+  "paired_mcnemar": {
+    "tol": {
+      "discordant_old_only": 1,
+      "discordant_new_only": 30,
+      "n_discordant": 31,
+      "p_two_sided": 2.9802322387695312e-08
+    },
+    "strict_em": {
+      "discordant_old_only": 0,
+      "discordant_new_only": 23,
+      "n_discordant": 23,
+      "p_two_sided": 2.384185791015625e-07
+    },
+    "em_star": {
+      "discordant_old_only": 0,
+      "discordant_new_only": 30,
+      "n_discordant": 30,
+      "p_two_sided": 1.862645149230957e-09
+    }
+  },
+  "solve_calls": 1581,
+  "judge_side_calls": 1581,
+  "calls_measured": null,
+  "calls_estimate": 3162,
+  "tokens_measured": null,
+  "minutes_measured": null,
+  "minutes_estimate": null,
+  "cost_note": "calls_estimate is the sum of per-row solve_calls + judge_calls for the 1,162 subset; no measured API call counter or token counter was persisted. The full 1,462 run recorded 146 min wall clock; the 1,162 subset was not separately timed.",
+  "baseline": {
+    "em2": 48.795180722891565,
+    "em_legacy": 50.0,
+    "tol": 47.848537005163514,
+    "strict_em": 37.95180722891566
+  },
+  "judge": {
+    "em2": 51.37693631669535,
+    "em_legacy": 52.581755593803784,
+    "tol": 50.34423407917384,
+    "strict_em": 39.93115318416523,
+    "f1": 40.36144578313253
+  },
+  "delta": {
+    "em2": 2.581755593803784,
+    "em_legacy": 2.581755593803784,
+    "tol": 2.495697074010323,
+    "strict_em": 1.9793459552495705
+  },
+  "out": "results/out_judge_heldout1162.jsonl"
+}

@@ -79,10 +79,12 @@ Standalone result files (`out_all97.jsonl`, `out_q4_*`, `out_ds_flash_*`) share 
 `tol`, `deepseek_eval.py` writes `tol_paper`; `em_three_ways.py` recomputes from
 `gold/pred/reply` (strict EM / F1 need `reply`).
 
-## `out_judge_full_strict.jsonl` — the reported two-state-judge run
+## `out_judge_full_strict.jsonl` — full 1,462 exploratory two-state-judge run
 
-Produced by `q4_judge_full.py --safe-final`. `reply` / `base_reply` hold the **extracted
-answer string** (everything after the last `ANSWER:`), which is what strict EM compares.
+Produced by `q4_judge_full.py --safe-final`. It includes the 300-question A15 design subset.
+The **headline 1,162-question held-out test is `out_judge_heldout1162.jsonl`**, derived offline
+by `make_heldout1162.py`. `reply` / `base_reply` hold the **extracted answer string**
+(everything after the last `ANSWER:`), which is what strict EM compares.
 
 ```json
 {"id": "<str>", "gold": <float>,
@@ -155,3 +157,20 @@ reconstructed from the per-question trace. `rounds` / `loop_rounds` count main-l
 `tokens_measured` is `null`: token counts were not persisted in the shipped artifacts.
 `out_loopB_*.jsonl` do not persist `reply`, so only EM2 / EM* / Tol are recomputable for those
 files (`strict EM` / `F1` print as `n/a`).
+
+## `out_judge_heldout1162.jsonl` + `.metrics.json` — headline 1,162-question test
+
+Produced by `code/make_heldout1162.py` (no model call): take `out_judge_full_strict.jsonl`,
+remove all 300 IDs in `results/out_q4_5p300.jsonl` (the A15 design study), and recompute the
+paired metrics, transitions, exact McNemar p-values, round/call stats and cost provenance.
+Row schema is identical to `out_judge_full_strict.jsonl`; the 300 design IDs and 1,162 test
+IDs are disjoint and together equal the full 1,462 IDs.
+
+Sidecar fields: `n=1162`, `source_n=1462`, `design_excluded=300`, `source_full`,
+`design_file`, `design_ids_sha256`, `split_note`, `verdicts`, `fixed_metric="tol"`,
+`fixed=30`, `broken=1`, `fixed_broken_by_metric`, `em2_transition`, `loop_rounds`,
+`judge_calls`, `round_cap_stats`, `paired_mcnemar`, `solve_calls=1581`,
+`judge_side_calls=1581`, `calls_measured=null`, `calls_estimate=3162`,
+`tokens_measured=null`, `minutes_measured=null`, `minutes_estimate=null`, `cost_note`,
+`baseline`, `judge`, `delta`, `out`. The test is question-level held-out after design but
+shares the same 97 company-level held-out reports as the design subset.
