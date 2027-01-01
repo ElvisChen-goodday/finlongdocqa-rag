@@ -301,7 +301,9 @@ diagrams/   architecture (HTML + PNG) + two-state judge diagram
 samples/    artifact schemas — no benchmark data is redistributed
 ```
 
-Code: MIT (see `LICENSE`). Dataset and paper text remain with their original authors.
+Code: MIT (see `LICENSE`). Third-party dataset terms are listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Dataset and paper text remain with their
+original authors.
 
 ## Citation
 
